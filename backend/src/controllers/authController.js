@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { query } = require('../config/database');
 const { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } = require('../middleware/authMiddleware');
+const { seedDefaultReportsForUser } = require('../utils/defaultReports');
 
 // Token configuration
 const ACCESS_TOKEN_EXPIRY = '15m'; // 15 minutes
@@ -118,16 +119,20 @@ const register = async (req, res) => {
 
     const user = newUser.rows[0];
 
-    // Create default dashboard for new user
-    await query(`
+    // Create default dashboard for new user and seed starter reports
+    const newDashboard = await query(`
       INSERT INTO dashboards (user_id, name, description, is_default)
       VALUES ($1, $2, $3, $4)
+      RETURNING id
     `, [
       user.id,
       'My NBA Analytics',
       'Default dashboard for NBA statistical analysis',
       true
     ]);
+
+    const dashboardId = newDashboard.rows[0].id;
+    await seedDefaultReportsForUser(user.id, dashboardId);
 
     // Generate tokens
     const sessionInfo = {
