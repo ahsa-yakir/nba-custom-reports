@@ -404,40 +404,36 @@ const OrganizerSection = ({
   };
 
   return (
-    <div className="bg-white rounded-lg border-2 border-orange-200 p-6 min-h-96 flex flex-col">
-      <div className="flex items-center space-x-2 mb-4">
-        <Settings className="w-5 h-5 text-orange-600" />
-        <h3 className="text-lg font-semibold text-gray-800">Organizer</h3>
-        <span className="text-sm text-gray-500">(Game Scope)</span>
-        {(organizer?.type === 'last_period' || organizer?.type === 'date_range') && (
-          <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-medium">NEW</span>
-        )}
+    <div className="text-left flex flex-col h-full">
+      <div className="flex items-center gap-2 mb-3">
+        <Settings className="w-4 h-4 text-orange-600" />
+        <h3 className="text-sm font-semibold text-gray-800">Organizer</h3>
+        <span className="text-xs text-gray-400">(Game Scope)</span>
       </div>
       
       {!measure && (
-        <div className="text-center py-8 text-gray-500 flex-1 flex flex-col justify-center">
-          <Settings className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-          <p>Select a measure first to configure organizer options.</p>
+        <div className="py-2 text-sm text-gray-400">
+          Select a measure first to configure game scope.
         </div>
       )}
 
       {connectionStatus === 'failed' && (
-        <div className="text-center py-8 text-gray-500 flex-1 flex flex-col justify-center">
-          <WifiOff className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-          <p>Connect to backend to use organizers.</p>
+        <div className="py-2 text-sm text-gray-400 flex items-center gap-2">
+          <WifiOff className="w-4 h-4 text-gray-300" />
+          <span>Connect to backend to use organizers.</span>
         </div>
       )}
 
       {measure && connectionStatus === 'connected' && (
-        <div className="space-y-4 flex-1">
+        <div className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">
               Game Scope
             </label>
             <select
               value={organizer?.type || 'all_games'}
               onChange={(e) => handleOrganizerChange('type', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+              className="w-full max-w-xs px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               disabled={disabled}
             >
               <option value="all_games">All Games (Season Average)</option>
@@ -451,11 +447,10 @@ const OrganizerSection = ({
 
           {renderOrganizerControls()}
 
-          {/* Show current configuration summary */}
           {organizer && organizer.type !== 'all_games' && (
-            <div className="bg-gray-50 border border-gray-200 p-3 rounded-lg mt-4">
-              <p className="text-sm font-medium text-gray-700 mb-1">Current Configuration:</p>
-              <p className="text-sm text-gray-600">{getOrganizerDescription()}</p>
+            <div className="bg-gray-50 border border-gray-200 px-3 py-2 rounded-lg text-xs text-gray-600">
+              <span className="font-medium text-gray-700">Scope: </span>
+              {getOrganizerDescription()}
             </div>
           )}
         </div>

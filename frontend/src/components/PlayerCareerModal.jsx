@@ -1,619 +1,349 @@
-// Modal for displaying a player's full career statistics
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { X, User, Trophy, Calendar, TrendingUp, Loader2, AlertCircle } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+// Modal for displaying a player's full career statistics, head-to-head comparison,
+// era-adjusted dominance/rankings, 2026-27 game log, and contextual splits.
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  X, User, Trophy, Award, List, Split, Search, Loader2, AlertCircle
+} from 'lucide-react';
 import { careerApiService } from '../services/careerApi';
+import CareerOverviewTab from './career/CareerOverviewTab';
+import CareerDominanceTab from './career/CareerDominanceTab';
+import CareerGameLogTab from './career/CareerGameLogTab';
+import CareerSplitsTab from './career/CareerSplitsTab';
+
+const MODAL_TABS = [
+  { id: 'overview', label: 'Overview & Compare', icon: Trophy },
+  { id: 'dominance', label: 'Dominance & Ranks', icon: Award },
+  { id: 'gamelog', label: '2026–27 Game Log', icon: List },
+  { id: 'splits', label: 'Splits & Form', icon: Split }
+];
 
 const PlayerCareerModal = ({ isOpen, onClose, playerId, playerName }) => {
+  const [activeTab, setActiveTab] = useState('overview');
   const [careerData, setCareerData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('regular_season'); // Fixed: use 'regular_season' to match API
-  const [chartStats, setChartStats] = useState({
-    ppg: true,
-    rpg: false,
-    apg: false,
-    spg: false,
-    bpg: false,
-    fg_pct: false,
-    three_p_pct: false,
-    ft_pct: false
-  });
   const [headshotError, setHeadshotError] = useState(false);
 
+  // Lazy-loaded 2026-27 Game Log & Splits
+  const [gameLog, setGameLog] = useState(null);
+  const [loadingGameLog, setLoadingGameLog] = useState(false);
+  const [gameLogFilter, setGameLogFilter] = useState({ type: 'all' });
+
+  const [splits, setSplits] = useState(null);
+  const [loadingSplits, setLoadingSplits] = useState(false);
+
+  // Head-to-Head Comparison state
+  const [compareQuery, setCompareQuery] = useState('');
+  const [compareResults, setCompareResults] = useState([]);
+  const [compareSearching, setCompareSearching] = useState(false);
+  const [compareData, setCompareData] = useState(null);
+  const [loadingCompare, setLoadingCompare] = useState(false);
+
   const fetchCareerData = useCallback(async () => {
-    console.log('Starting API call for player:', playerId);
     setIsLoading(true);
     setError(null);
     try {
       const data = await careerApiService.getPlayerCareerData(playerId);
-      console.log('API response data:', data);
       setCareerData(data);
     } catch (err) {
-      console.error('API call failed:', err);
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
   }, [playerId]);
 
-  // Fetch career data when modal opens
+  const ensureGameLogLoaded = useCallback(async () => {
+    if (!playerId || gameLog || loadingGameLog) return;
+    setLoadingGameLog(true);
+    try {
+      const data = await careerApiService.getPlayerGameLog(playerId);
+      setGameLog(data);
+    } catch (err) {
+      console.error('Failed to load game log:', err);
+    } finally {
+      setLoadingGameLog(false);
+    }
+  }, [playerId, gameLog, loadingGameLog]);
+
+  const ensureSplitsLoaded = useCallback(async () => {
+    if (!playerId || splits || loadingSplits) return;
+    setLoadingSplits(true);
+    try {
+      const data = await careerApiService.getPlayerSplits(playerId);
+      setSplits(data);
+    } catch (err) {
+      console.error('Failed to load splits:', err);
+    } finally {
+      setLoadingSplits(false);
+    }
+  }, [playerId, splits, loadingSplits]);
+
+  // Reset state and load career data when modal opens for a player
   useEffect(() => {
-    console.log('useEffect triggered:', { isOpen, playerId });
     if (isOpen && playerId) {
-      console.log('Conditions met, calling fetchCareerData');
       setHeadshotError(false);
+      setActiveTab('overview');
+      setGameLog(null);
+      setSplits(null);
+      setGameLogFilter({ type: 'all' });
+      setCompareQuery('');
+      setCompareResults([]);
+      setCompareData(null);
       fetchCareerData();
     }
   }, [isOpen, playerId, fetchCareerData]);
 
-  // Debug the data structure
+  // Lazy-load tab-specific datasets when switching tabs
   useEffect(() => {
-    if (careerData) {
-      console.log('Career data loaded:', careerData);
-      console.log('Regular season data:', careerData?.season_stats?.regular_season);
-      console.log('Active tab:', activeTab);
-      console.log('Data for active tab:', careerData?.season_stats?.[activeTab]);
+    if (!isOpen || !playerId) return;
+    if (activeTab === 'gamelog' || activeTab === 'dominance') {
+      ensureGameLogLoaded();
     }
-  }, [careerData, activeTab]);
-
-  // Prepare chart data
-  const chartData = useMemo(() => {
-    if (!careerData?.season_stats?.[activeTab] || !Array.isArray(careerData.season_stats[activeTab])) {
-      return [];
+    if (activeTab === 'splits') {
+      ensureSplitsLoaded();
     }
+  }, [isOpen, playerId, activeTab, ensureGameLogLoaded, ensureSplitsLoaded]);
 
-    return careerData.season_stats[activeTab].map(season => ({
-      season: season.season,
-      ppg: parseFloat(season.ppg) || 0,
-      rpg: parseFloat(season.rpg) || 0,
-      apg: parseFloat(season.apg) || 0,
-      spg: parseFloat(season.spg) || 0,
-      bpg: parseFloat(season.bpg) || 0,
-      fg_pct: parseFloat(season.fg_pct) || 0,
-      three_p_pct: parseFloat(season.three_p_pct) || 0,
-      ft_pct: parseFloat(season.ft_pct) || 0
-    }));
-  }, [careerData, activeTab]);
-
-  // Calculate dynamic Y-axis domain and ticks
-  const { yAxisDomain, yAxisTicks } = useMemo(() => {
-    if (chartData.length === 0) return { yAxisDomain: [0, 10], yAxisTicks: [0, 5, 10] };
-
-    const activeStatValues = [];
-    Object.keys(chartStats).forEach(stat => {
-      if (chartStats[stat]) {
-        chartData.forEach(season => {
-          if (season[stat] !== undefined && season[stat] !== null) {
-            activeStatValues.push(season[stat]);
-          }
-        });
+  // Debounced player search for Head-to-Head comparison
+  useEffect(() => {
+    if (!compareQuery || compareQuery.trim().length < 2) {
+      setCompareResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCompareSearching(true);
+      try {
+        const res = await careerApiService.searchPlayersByName(compareQuery.trim());
+        if (!cancelled && res.success) {
+          setCompareResults((res.players || []).filter((p) => String(p.id) !== String(playerId)));
+        }
+      } catch (err) {
+        console.error('Compare search failed:', err);
+      } finally {
+        if (!cancelled) setCompareSearching(false);
       }
-    });
+    }, 220);
 
-    if (activeStatValues.length === 0) return { yAxisDomain: [0, 10], yAxisTicks: [0, 5, 10] };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [compareQuery, playerId]);
 
-    const min = Math.min(...activeStatValues);
-    const max = Math.max(...activeStatValues);
-    
-    let domainMin, domainMax, ticks;
-    
-    if (max <= 3) {
-      // For low values (like blocks, steals), use simple 0 to ceiling
-      domainMin = 0;
-      domainMax = Math.ceil(max) || 1;
-      ticks = Array.from({ length: domainMax + 1 }, (_, i) => i);
-    } else if (max <= 10) {
-      // For medium values, round to nearest whole number
-      domainMin = 0;
-      domainMax = Math.ceil(max);
-      ticks = Array.from({ length: Math.min(domainMax + 1, 6) }, (_, i) => Math.round(i * domainMax / Math.min(domainMax, 5)));
-    } else {
-      // For high values (like points), use intervals of 5 or 10
-      const interval = max <= 30 ? 5 : 10;
-      domainMin = 0;
-      domainMax = Math.ceil(max / interval) * interval;
-      ticks = Array.from({ length: Math.floor(domainMax / interval) + 1 }, (_, i) => i * interval);
+  const handleSelectComparePlayer = async (targetPlayer) => {
+    setCompareQuery('');
+    setCompareResults([]);
+    setLoadingCompare(true);
+    try {
+      const data = await careerApiService.getPlayerCareerData(targetPlayer.id);
+      setCompareData(data);
+      setActiveTab('overview');
+    } catch (err) {
+      console.error('Failed to load comparison player:', err);
+    } finally {
+      setLoadingCompare(false);
     }
-
-    return { 
-      yAxisDomain: [domainMin, domainMax], 
-      yAxisTicks: ticks.filter(tick => tick >= domainMin && tick <= domainMax)
-    };
-  }, [chartData, chartStats]);
-
-  const toggleStat = (stat) => {
-    setChartStats(prev => ({ ...prev, [stat]: !prev[stat] }));
   };
 
-  const getStatColor = (stat) => {
-    const colors = {
-      ppg: '#3B82F6',     // Blue
-      rpg: '#10B981',     // Green
-      apg: '#F59E0B',     // Yellow
-      spg: '#EF4444',     // Red
-      bpg: '#8B5CF6',     // Purple
-      fg_pct: '#06B6D4',  // Cyan
-      three_p_pct: '#F97316', // Orange
-      ft_pct: '#EC4899'   // Pink
-    };
-    return colors[stat] || '#6B7280';
+  const handleJumpToGameLog = (filter = { type: 'all' }) => {
+    setGameLogFilter(filter);
+    setActiveTab('gamelog');
   };
-
-  const formatPercentage = (value) => value ? `${value}%` : '0.0%';
-  const formatNumber = (value) => value ? value.toLocaleString() : '0';
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <h2 className="text-2xl font-bold text-gray-800">
-            {playerName ? `${playerName} - Career Stats` : 'Player Career Stats'}
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-3 sm:p-4 z-50">
+      <div className="bg-gray-50 rounded-xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden text-left">
+        {/* Top Modal Header + Compare With Search */}
+        <div className="bg-white px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg sm:text-xl font-bold text-gray-900 truncate">
+            {playerName ? `${playerName} — Career Analytics` : 'Player Career Analytics'}
           </h2>
-          <button
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
-          >
-            <X className="w-6 h-6" />
-          </button>
+
+          <div className="flex items-center gap-3">
+            {/* Compare With Search Input */}
+            <div className="relative w-56 sm:w-64">
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={compareQuery}
+                  onChange={(e) => setCompareQuery(e.target.value)}
+                  placeholder={compareData ? `Comparing: ${compareData.player.name}` : 'Compare with player...'}
+                  className="w-full pl-8 pr-7 py-1.5 text-xs border border-gray-300 rounded-lg bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {(compareSearching || loadingCompare) && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500 absolute right-2.5" />
+                )}
+              </div>
+
+              {compareResults.length > 0 && (
+                <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-30 max-h-56 overflow-y-auto">
+                  {compareResults.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleSelectComparePlayer(p)}
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center justify-between border-b border-gray-50 last:border-b-0"
+                    >
+                      <span className="font-medium text-gray-900">{p.name}</span>
+                      <span className="text-gray-400 font-mono">{p.team_code}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100"
+              aria-label="Close modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Content */}
-        <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
+        {/* Player Bio Strip + 4-Tab Bar */}
+        {careerData && !isLoading && !error && (
+          <div className="bg-white border-b border-gray-200 px-5 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
+              <div className="flex items-center gap-4">
+                {!headshotError ? (
+                  <img
+                    src={`https://cdn.nba.com/headshots/nba/latest/260x190/${careerData.player.id}.png`}
+                    alt={careerData.player.name}
+                    onError={() => setHeadshotError(true)}
+                    className="w-16 h-16 rounded-full object-cover object-top bg-gray-100 border border-gray-200 flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
+                    <User className="w-8 h-8 text-white" />
+                  </div>
+                )}
+
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">{careerData.player.name}</h3>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 mt-0.5">
+                    <span className="font-semibold text-gray-800">{careerData.player.current_team?.code || 'FA'}</span>
+                    <span>·</span>
+                    <span>Pos: <strong className="text-gray-700">{careerData.player.position}</strong></span>
+                    <span>·</span>
+                    <span>Age: <strong className="text-gray-700">{careerData.player.age}</strong></span>
+                    <span>·</span>
+                    <span>Exp: <strong className="text-gray-700">{careerData.player.experience} yrs</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Comparison Player Chip */}
+              {compareData && (
+                <div className="inline-flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-full pl-3 pr-2 py-1 text-xs">
+                  <span className="text-orange-700 font-medium">
+                    vs. <strong>{compareData.player.name}</strong> ({compareData.player.current_team?.code})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCompareData(null)}
+                    className="p-0.5 rounded-full text-orange-600 hover:bg-orange-100"
+                    title="Clear comparison"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 4-Tab Navigation */}
+            <div className="flex items-center gap-1 overflow-x-auto -mb-px">
+              {MODAL_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'border-blue-600 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Scrollable Tab Body */}
+        <div className="flex-1 overflow-y-auto p-5">
           {isLoading && (
             <div className="flex items-center justify-center py-20">
-              <div className="text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500 mx-auto mb-4" />
-                <p className="text-gray-600">Loading career data...</p>
-              </div>
+              <Loader2 className="w-7 h-7 animate-spin text-blue-600 mr-3" />
+              <span className="text-sm text-gray-600">Loading career analytics...</span>
             </div>
           )}
 
           {error && (
-            <div className="p-6">
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                <div className="flex items-start space-x-3">
-                  <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
-                  <div>
-                    <h3 className="text-sm font-medium text-red-800">Error Loading Data</h3>
-                    <p className="text-sm text-red-600 mt-1">{error}</p>
-                  </div>
-                </div>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+              <div>
+                <h3 className="text-sm font-semibold text-red-800">Failed to load career data</h3>
+                <p className="text-xs text-red-700 mt-1">{error}</p>
+                <button
+                  type="button"
+                  onClick={fetchCareerData}
+                  className="mt-2.5 px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded-lg hover:bg-red-700"
+                >
+                  Try Again
+                </button>
               </div>
             </div>
           )}
 
-          {careerData && (
-            <div className="p-6 space-y-8">
-              {/* Player Info Section */}
-              <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-6">
-                <div className="flex items-center space-x-6">
-                  <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-200 flex-shrink-0 flex items-center justify-center border border-gray-300">
-                    {!headshotError ? (
-                      <img
-                        src={`https://cdn.nba.com/headshots/nba/latest/260x190/${playerId}.png`}
-                        alt={careerData.player.name}
-                        className="w-full h-full object-cover object-top"
-                        onError={() => setHeadshotError(true)}
-                      />
-                    ) : (
-                      <User className="w-10 h-10 text-gray-500" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-2xl font-bold text-gray-800">{careerData.player.name}</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-sm">
-                      <div>
-                        <span className="text-gray-500">Team:</span>
-                        <div className="font-semibold">{careerData.player.current_team.code}</div>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Age:</span>
-                        <div className="font-semibold">{careerData.player.age}</div>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Position:</span>
-                        <div className="font-semibold">{careerData.player.position}</div>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Experience:</span>
-                        <div className="font-semibold">{careerData.player.experience} years</div>
-                      </div>
+          {careerData && !isLoading && !error && (
+            <>
+              {activeTab === 'overview' && (
+                <CareerOverviewTab
+                  careerData={careerData}
+                  compareData={compareData}
+                  onJumpToGameLog={() => handleJumpToGameLog({ type: 'all' })}
+                />
+              )}
 
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {activeTab === 'dominance' && (
+                <CareerDominanceTab
+                  careerData={careerData}
+                  gameLog={gameLog}
+                />
+              )}
 
-              {/* Career Overview Section */}
-              <div className="bg-white rounded-lg border border-gray-200 p-6">
-                <div className="flex items-center space-x-2 mb-6">
-                  <Trophy className="w-6 h-6 text-yellow-500" />
-                  <h3 className="text-xl font-bold text-gray-800">Career Overview</h3>
-                </div>
+              {activeTab === 'gamelog' && (
+                <CareerGameLogTab
+                  gameLog={gameLog}
+                  isLoading={loadingGameLog}
+                  careerData={careerData}
+                  activeFilter={gameLogFilter}
+                  onFilterChange={setGameLogFilter}
+                />
+              )}
 
-                {careerData.career_stats.regular_season ? (
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-blue-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_points)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Points</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-green-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_rebounds)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Rebounds</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-yellow-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_assists)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Assists</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-red-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_steals)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Steals</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-purple-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_blocks)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Blocks</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-600">
-                        {formatNumber(careerData.career_stats.regular_season.total_minutes)}
-                      </div>
-                      <div className="text-sm text-gray-500">Career Minutes</div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-center py-8">No career statistics available</p>
-                )}
-
-                {/* Career Shooting Percentages */}
-                {careerData.career_stats.regular_season && (
-                  <div className="mt-8 pt-6 border-t border-gray-200">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div className="text-center">
-                        <div className="text-xl font-bold text-blue-600">
-                          {formatPercentage(careerData.career_stats.regular_season.career_fg_pct * 100)}
-                        </div>
-                        <div className="text-sm text-gray-500">Career FG%</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold text-orange-600">
-                          {formatPercentage(careerData.career_stats.regular_season.career_3p_pct * 100)}
-                        </div>
-                        <div className="text-sm text-gray-500">Career 3P%</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold text-green-600">
-                          {formatPercentage(careerData.career_stats.regular_season.career_ft_pct * 100)}
-                        </div>
-                        <div className="text-sm text-gray-500">Career FT%</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Season by Season Section */}
-              <div className="bg-white rounded-lg border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center space-x-2">
-                    <Calendar className="w-6 h-6 text-blue-500" />
-                    <h3 className="text-xl font-bold text-gray-800">Season by Season</h3>
-                  </div>
-                  <div className="flex space-x-2">
-                    <button
-                      onClick={() => setActiveTab('regular_season')}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        activeTab === 'regular_season'
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      Regular Season
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('playoffs')}
-                      disabled={!careerData?.metadata?.has_playoff_seasons}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        activeTab === 'playoffs'
-                          ? 'bg-blue-500 text-white'
-                          : careerData?.metadata?.has_playoff_seasons
-                          ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                          : 'bg-gray-50 text-gray-400 cursor-not-allowed'
-                      }`}
-                    >
-                      Playoffs {!careerData?.metadata?.has_playoff_seasons && '(N/A)'}
-                    </button>
-                  </div>
-                </div>
-
-                {careerData?.season_stats?.[activeTab]?.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-3 py-2 text-left font-medium text-gray-500">Season</th>
-                          <th className="px-3 py-2 text-left font-medium text-gray-500">Team</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">GP</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">PPG</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">RPG</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">APG</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">SPG</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">BPG</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">FG%</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">3P%</th>
-                          <th className="px-3 py-2 text-center font-medium text-gray-500">FT%</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200">
-                        {careerData?.season_stats?.[activeTab]?.map((season, index) => (
-                          <tr key={index} className="hover:bg-gray-50">
-                            <td className="px-3 py-2 font-medium">{season.season}</td>
-                            <td className="px-3 py-2 font-medium">{season.team}</td>
-                            <td className="px-3 py-2 text-center">{season.gp}</td>
-                            <td className="px-3 py-2 text-center">{season.ppg}</td>
-                            <td className="px-3 py-2 text-center">{season.rpg}</td>
-                            <td className="px-3 py-2 text-center">{season.apg}</td>
-                            <td className="px-3 py-2 text-center">{season.spg}</td>
-                            <td className="px-3 py-2 text-center">{season.bpg}</td>
-                            <td className="px-3 py-2 text-center">{season.fg_pct}%</td>
-                            <td className="px-3 py-2 text-center">{season.three_p_pct}%</td>
-                            <td className="px-3 py-2 text-center">{season.ft_pct}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-center py-8">
-                    No {activeTab === 'playoffs' ? 'playoff' : 'regular season'} data available
-                  </p>
-                )}
-              </div>
-
-              {/* Performance Chart Section */}
-              <div className="bg-white rounded-lg border border-gray-200 p-6">
-                <div className="flex items-center space-x-2 mb-6">
-                  <TrendingUp className="w-6 h-6 text-green-500" />
-                  <h3 className="text-xl font-bold text-gray-800">Performance Chart</h3>
-                  <span className="text-sm text-gray-500">({activeTab === 'playoffs' ? 'Playoffs' : 'Regular Season'})</span>
-                </div>
-
-                {/* Chart Controls */}
-                <div className="flex flex-wrap gap-2 mb-6">
-                  <button
-                    onClick={() => toggleStat('ppg')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.ppg
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.ppg ? getStatColor('ppg') : undefined }}
-                  >
-                    PPG
-                  </button>
-                  <button
-                    onClick={() => toggleStat('rpg')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.rpg
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.rpg ? getStatColor('rpg') : undefined }}
-                  >
-                    RPG
-                  </button>
-                  <button
-                    onClick={() => toggleStat('apg')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.apg
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.apg ? getStatColor('apg') : undefined }}
-                  >
-                    APG
-                  </button>
-                  <button
-                    onClick={() => toggleStat('spg')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.spg
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.spg ? getStatColor('spg') : undefined }}
-                  >
-                    SPG
-                  </button>
-                  <button
-                    onClick={() => toggleStat('bpg')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.bpg
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.bpg ? getStatColor('bpg') : undefined }}
-                  >
-                    BPG
-                  </button>
-                  <button
-                    onClick={() => toggleStat('fg_pct')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.fg_pct
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.fg_pct ? getStatColor('fg_pct') : undefined }}
-                  >
-                    FG%
-                  </button>
-                  <button
-                    onClick={() => toggleStat('three_p_pct')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.three_p_pct
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.three_p_pct ? getStatColor('three_p_pct') : undefined }}
-                  >
-                    3P%
-                  </button>
-                  <button
-                    onClick={() => toggleStat('ft_pct')}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                      chartStats.ft_pct
-                        ? 'text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ backgroundColor: chartStats.ft_pct ? getStatColor('ft_pct') : undefined }}
-                  >
-                    FT%
-                  </button>
-                </div>
-
-                {/* Chart */}
-                {chartData.length > 0 ? (
-                  <div className="h-80">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                        <XAxis 
-                          dataKey="season" 
-                          stroke="#6b7280"
-                          fontSize={12}
-                          angle={-45}
-                          textAnchor="end"
-                          height={60}
-                        />
-                        <YAxis 
-                          stroke="#6b7280"
-                          fontSize={12}
-                          domain={yAxisDomain}
-                          ticks={yAxisTicks}
-                          type="number"
-                        />
-                        <Tooltip 
-                          contentStyle={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                          }}
-                        />
-                        <Legend />
-                        
-                        {chartStats.ppg && (
-                          <Line
-                            type="monotone"
-                            dataKey="ppg"
-                            stroke={getStatColor('ppg')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('ppg'), strokeWidth: 0, r: 4 }}
-                            name="PPG"
-                          />
-                        )}
-                        {chartStats.rpg && (
-                          <Line
-                            type="monotone"
-                            dataKey="rpg"
-                            stroke={getStatColor('rpg')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('rpg'), strokeWidth: 0, r: 4 }}
-                            name="RPG"
-                          />
-                        )}
-                        {chartStats.apg && (
-                          <Line
-                            type="monotone"
-                            dataKey="apg"
-                            stroke={getStatColor('apg')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('apg'), strokeWidth: 0, r: 4 }}
-                            name="APG"
-                          />
-                        )}
-                        {chartStats.spg && (
-                          <Line
-                            type="monotone"
-                            dataKey="spg"
-                            stroke={getStatColor('spg')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('spg'), strokeWidth: 0, r: 4 }}
-                            name="SPG"
-                          />
-                        )}
-                        {chartStats.bpg && (
-                          <Line
-                            type="monotone"
-                            dataKey="bpg"
-                            stroke={getStatColor('bpg')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('bpg'), strokeWidth: 0, r: 4 }}
-                            name="BPG"
-                          />
-                        )}
-                        {chartStats.fg_pct && (
-                          <Line
-                            type="monotone"
-                            dataKey="fg_pct"
-                            stroke={getStatColor('fg_pct')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('fg_pct'), strokeWidth: 0, r: 4 }}
-                            name="FG%"
-                          />
-                        )}
-                        {chartStats.three_p_pct && (
-                          <Line
-                            type="monotone"
-                            dataKey="three_p_pct"
-                            stroke={getStatColor('three_p_pct')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('three_p_pct'), strokeWidth: 0, r: 4 }}
-                            name="3P%"
-                          />
-                        )}
-                        {chartStats.ft_pct && (
-                          <Line
-                            type="monotone"
-                            dataKey="ft_pct"
-                            stroke={getStatColor('ft_pct')}
-                            strokeWidth={2}
-                            dot={{ fill: getStatColor('ft_pct'), strokeWidth: 0, r: 4 }}
-                            name="FT%"
-                          />
-                        )}
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div className="h-80 flex items-center justify-center text-gray-500">
-                    <div className="text-center">
-                      <TrendingUp className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                      <p>No {activeTab === 'playoffs' ? 'playoff' : 'regular season'} data available for chart</p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Chart Tips */}
-                <div className="mt-4 text-xs text-gray-500">
-                  <p>• Click the stat buttons above to toggle lines on/off</p>
-                  <p>• Chart automatically adjusts Y-axis based on selected stats</p>
-                  <p>• Switch between Regular Season and Playoffs using the tabs above</p>
-                </div>
-              </div>
-            </div>
+              {activeTab === 'splits' && (
+                <CareerSplitsTab
+                  splits={splits}
+                  isLoading={loadingSplits}
+                  careerData={careerData}
+                  onSelectSplitForGameLog={handleJumpToGameLog}
+                />
+              )}
+            </>
           )}
         </div>
       </div>

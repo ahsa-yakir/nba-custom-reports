@@ -16,9 +16,18 @@ const PORT = process.env.PORT || 3001;
 // Trust proxy for accurate IP addresses
 app.set('trust proxy', 1);
 
-// CORS configuration
+// CORS configuration (allow any localhost port in development for side-by-side comparisons)
+const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:3000';
 const corsOptions = {
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: (origin, callback) => {
+    if (!origin || origin === allowedOrigin) {
+      return callback(null, true);
+    }
+    if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   optionsSuccessStatus: 200,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],

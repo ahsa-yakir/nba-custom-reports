@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Zap, Star, ArrowLeft, FolderOpen, Heart, ChevronRight, ChevronDown, Minimize2, Maximize2, X, RefreshCw, Edit3, Trash2 } from 'lucide-react';
+import { BarChart3, Zap, ArrowLeft, FolderOpen, ChevronRight, Minimize2, X, RefreshCw, Edit3, Trash2, Plus, LayoutGrid } from 'lucide-react';
 import { apiService } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { detectViewType, shouldAutoSwitchView } from './utils/viewDetection';
@@ -13,6 +13,7 @@ import GenerateReportButton from './components/GenerateReportButton';
 import RequirementsWarning from './components/RequirementsWarning';
 import ReportResults from './components/ReportResults';
 import OrganizerSection from './components/OrganizerSection';
+import SavedReportCard from './components/SavedReportCard';
 
 const CustomReportsBuilder = () => {
   const { dashboardId } = useParams(); // Get dashboard ID from URL if present
@@ -65,9 +66,111 @@ const CustomReportsBuilder = () => {
     isDeleting: false
   });
 
-  // Multiple expanded reports state
+  // Multiple expanded reports state + top-3 card preview cache
   const [expandedReports, setExpandedReports] = useState(new Map());
+  const [reportPreviews, setReportPreviews] = useState(new Map());
   const [loadingReports, setLoadingReports] = useState(new Set());
+
+  // Collapsible Report Builder (collapsed by default inside a dashboard with saved reports)
+  const [showBuilder, setShowBuilder] = useState(!isInDashboard);
+  const builderRef = useRef(null);
+
+  // FLIP morph animation refs (tracks card/report DOM rects across expand & minimize)
+  const reportElementRefs = useRef(new Map());
+  const prevRectsRef = useRef(new Map());
+  const morphingReportIdRef = useRef(null);
+
+  const registerReportElement = useCallback((reportId, el) => {
+    if (el) {
+      reportElementRefs.current.set(reportId, el);
+    } else {
+      reportElementRefs.current.delete(reportId);
+    }
+  }, []);
+
+  const snapshotReportRects = useCallback((morphingId = null) => {
+    const rects = new Map();
+    reportElementRefs.current.forEach((el, id) => {
+      if (el && el.isConnected) {
+        rects.set(id, el.getBoundingClientRect());
+      }
+    });
+    prevRectsRef.current = rects;
+    morphingReportIdRef.current = morphingId;
+  }, []);
+
+  useLayoutEffect(() => {
+    const prevRects = prevRectsRef.current;
+    if (!prevRects || prevRects.size === 0) return;
+
+    const morphingId = morphingReportIdRef.current;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReducedMotion) {
+      reportElementRefs.current.forEach((el, id) => {
+        const prev = prevRects.get(id);
+        if (!prev || !el || !el.isConnected || typeof el.animate !== 'function') return;
+
+        const next = el.getBoundingClientRect();
+        if (next.width === 0 || next.height === 0) return;
+
+        const dx = prev.left - next.left;
+        const dy = prev.top - next.top;
+        const sx = prev.width / next.width;
+        const sy = prev.height / next.height;
+
+        const isMorphing = id === morphingId || Math.abs(sx - 1) > 0.08 || Math.abs(sy - 1) > 0.08;
+
+        if (isMorphing) {
+          el.style.transformOrigin = 'top left';
+          el.style.willChange = 'transform, opacity';
+          const anim = el.animate(
+            [
+              {
+                transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`,
+                opacity: 0.85,
+                boxShadow: '0 10px 25px -5px rgba(37, 99, 235, 0.18)'
+              },
+              {
+                transform: 'translate(0px, 0px) scale(1, 1)',
+                opacity: 1,
+                boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)'
+              }
+            ],
+            {
+              duration: 380,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            }
+          );
+          anim.onfinish = () => {
+            el.style.willChange = '';
+            el.style.transformOrigin = '';
+          };
+        } else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          el.style.willChange = 'transform';
+          const anim = el.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)` },
+              { transform: 'translate(0px, 0px)' }
+            ],
+            {
+              duration: 320,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            }
+          );
+          anim.onfinish = () => {
+            el.style.willChange = '';
+          };
+        }
+      });
+    }
+
+    prevRectsRef.current = new Map();
+    morphingReportIdRef.current = null;
+  }, [expandedReports]);
 
   // Edit functionality state
   const [editState, setEditState] = useState({
@@ -94,6 +197,51 @@ const CustomReportsBuilder = () => {
     return sortData(viewFilteredData, reportState.sortConfig);
   }, [dataCache.formattedData, reportState.viewType, reportState.measure, reportState.sortConfig]);
 
+  const loadReportPreview = useCallback(async (reportId) => {
+    setReportPreviews(prev => {
+      const next = new Map(prev);
+      const existing = next.get(reportId);
+      next.set(reportId, { ...(existing || {}), loading: true });
+      return next;
+    });
+
+    try {
+      const response = await authService.apiRequest(`/saved-reports/${reportId}`);
+      if (response.success && response.report) {
+        const rep = response.report;
+        const formattedData = response.data
+          ? formatUnifiedResults(response.data, rep.viewType, response.metadata)
+          : [];
+
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          next.set(reportId, {
+            data: formattedData,
+            rawData: response.data || [],
+            metadata: response.metadata,
+            filters: rep.filters || [],
+            sortConfig: rep.sortConfig,
+            viewType: rep.viewType,
+            organizer: rep.organizer || { type: 'all_games' },
+            organizerDescription: rep.organizerDescription || 'All Games',
+            lastLoaded: new Date().toISOString(),
+            hasCache: !!response.data,
+            loading: false,
+            error: false
+          });
+          return next;
+        });
+      }
+    } catch (error) {
+      console.error(`Failed to load preview for report ${reportId}:`, error);
+      setReportPreviews(prev => {
+        const next = new Map(prev);
+        next.set(reportId, { data: [], loading: false, error: true });
+        return next;
+      });
+    }
+  }, [authService]);
+
   const loadSavedReports = useCallback(async () => {
     if (!isInDashboard) return;
 
@@ -104,11 +252,19 @@ const CustomReportsBuilder = () => {
           ...prev, 
           savedReports: response.reports 
         }));
+        if (response.reports.length === 0) {
+          setShowBuilder(true);
+        } else {
+          // Preload top-3 summary previews for all saved report cards
+          response.reports.forEach(report => {
+            loadReportPreview(report.id);
+          });
+        }
       }
     } catch (error) {
       console.error('Failed to load saved reports:', error);
     }
-  }, [isInDashboard, dashboardId, authService]);
+  }, [isInDashboard, dashboardId, authService, loadReportPreview]);
 
   // Check if current config needs new data fetch - NOW INCLUDES ORGANIZER
   const needsNewFetch = useMemo(() => {
@@ -336,6 +492,27 @@ const CustomReportsBuilder = () => {
           saveDescription: ''
         }));
 
+        // Populate top-3 card preview immediately from current builder results
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          next.set(newReport.id, {
+            data: dataCache.formattedData,
+            rawData: dataCache.rawResults,
+            metadata: dataCache.apiResponse,
+            filters: reportState.filters,
+            sortConfig: reportState.sortConfig,
+            viewType: reportState.viewType,
+            organizer: reportState.organizer,
+            organizerDescription: response.report.organizerDescription || 'All Games',
+            lastLoaded: new Date().toISOString(),
+            hasCache: true,
+            loading: false,
+            error: false
+          });
+          return next;
+        });
+
+        setShowBuilder(false);
         console.log('Report saved successfully:', response.report.name);
       }
     } catch (error) {
@@ -350,61 +527,98 @@ const CustomReportsBuilder = () => {
   };
 
   const handleLoadSavedReport = async (reportId, reportName) => {
-    // Toggle expansion state
-    const newExpandedReports = new Map(expandedReports);
-    
-    if (newExpandedReports.has(reportId)) {
-      // Report is already expanded, toggle its minimized state
-      const currentReport = newExpandedReports.get(reportId);
+    // Toggle expansion: clicking an expanded card minimizes it back into the summary card grid
+    if (expandedReports.has(reportId)) {
+      snapshotReportRects(reportId);
+      const newExpandedReports = new Map(expandedReports);
+      newExpandedReports.delete(reportId);
+      setExpandedReports(newExpandedReports);
+      return;
+    }
+
+    // If preview data is already loaded, expand immediately with FLIP morph animation
+    const cachedPreview = reportPreviews.get(reportId);
+    const savedMeta = saveState.savedReports.find(r => r.id === reportId);
+    if (cachedPreview && !cachedPreview.loading && !cachedPreview.error && savedMeta) {
+      snapshotReportRects(reportId);
+      const newExpandedReports = new Map(expandedReports);
       newExpandedReports.set(reportId, {
-        ...currentReport,
-        minimized: !currentReport.minimized
+        id: reportId,
+        name: savedMeta.name,
+        description: savedMeta.description,
+        measure: savedMeta.measure,
+        filters: cachedPreview.filters || savedMeta.filters || [],
+        organizer: cachedPreview.organizer || savedMeta.organizer || { type: 'all_games' },
+        organizerDescription: cachedPreview.organizerDescription || savedMeta.organizerDescription || 'All Games',
+        sortConfig: cachedPreview.sortConfig || savedMeta.sortConfig || { column: null, direction: 'desc' },
+        viewType: cachedPreview.viewType || savedMeta.viewType || 'traditional',
+        data: cachedPreview.data || [],
+        rawData: cachedPreview.rawData || [],
+        metadata: cachedPreview.metadata,
+        lastLoaded: cachedPreview.lastLoaded || new Date().toISOString(),
+        hasCache: cachedPreview.hasCache
       });
       setExpandedReports(newExpandedReports);
       return;
     }
 
-    // Report is not expanded, load and expand it
-    const newLoadingReports = new Set(loadingReports);
-    newLoadingReports.add(reportId);
-    setLoadingReports(newLoadingReports);
+    // Otherwise fetch full saved report data and populate both preview & expanded state
+    setLoadingReports(prev => {
+      const next = new Set(prev);
+      next.add(reportId);
+      return next;
+    });
 
     try {
       const response = await authService.apiRequest(`/saved-reports/${reportId}`);
 
       if (response.success) {
         const report = response.report;
-        
-        // Format the data if available
-        let formattedData = [];
-        if (response.data) {
-          formattedData = formatUnifiedResults(
-            response.data,
-            report.viewType,
-            response.metadata
-          );
-        }
+        const formattedData = response.data
+          ? formatUnifiedResults(response.data, report.viewType, response.metadata)
+          : [];
+        const now = new Date().toISOString();
 
-        // Add to expanded reports
-        newExpandedReports.set(reportId, {
-          id: reportId,
-          name: report.name,
-          description: report.description,
-          measure: report.measure,
-          filters: report.filters,
-          organizer: report.organizer || { type: 'all_games' }, // Include organizer with fallback
-          organizerDescription: report.organizerDescription || 'All Games',
-          sortConfig: report.sortConfig,
-          viewType: report.viewType,
-          data: formattedData,
-          rawData: response.data,
-          metadata: response.metadata,
-          minimized: false,
-          lastLoaded: new Date().toISOString(),
-          hasCache: !!response.data
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          next.set(reportId, {
+            data: formattedData,
+            rawData: response.data || [],
+            metadata: response.metadata,
+            filters: report.filters || [],
+            sortConfig: report.sortConfig,
+            viewType: report.viewType,
+            organizer: report.organizer || { type: 'all_games' },
+            organizerDescription: report.organizerDescription || 'All Games',
+            lastLoaded: now,
+            hasCache: !!response.data,
+            loading: false,
+            error: false
+          });
+          return next;
         });
 
-        setExpandedReports(newExpandedReports);
+        snapshotReportRects(reportId);
+        setExpandedReports(prev => {
+          const next = new Map(prev);
+          next.set(reportId, {
+            id: reportId,
+            name: report.name,
+            description: report.description,
+            measure: report.measure,
+            filters: report.filters,
+            organizer: report.organizer || { type: 'all_games' },
+            organizerDescription: report.organizerDescription || 'All Games',
+            sortConfig: report.sortConfig,
+            viewType: report.viewType,
+            data: formattedData,
+            rawData: response.data,
+            metadata: response.metadata,
+            lastLoaded: now,
+            hasCache: !!response.data
+          });
+          return next;
+        });
         console.log('Loaded and expanded report:', report.name);
       }
     } catch (error) {
@@ -414,20 +628,34 @@ const CustomReportsBuilder = () => {
         apiError: 'Failed to load report: ' + error.message 
       }));
     } finally {
-      newLoadingReports.delete(reportId);
-      setLoadingReports(newLoadingReports);
+      setLoadingReports(prev => {
+        const next = new Set(prev);
+        next.delete(reportId);
+        return next;
+      });
     }
   };
 
   const handleCloseExpandedReport = (reportId) => {
+    snapshotReportRects(reportId);
     const newExpandedReports = new Map(expandedReports);
     newExpandedReports.delete(reportId);
     setExpandedReports(newExpandedReports);
   };
 
-  // UPDATED: Edit saved report now includes organizer
+  const handleMinimizeAllReports = () => {
+    snapshotReportRects(null);
+    setExpandedReports(new Map());
+  };
+
+  // UPDATED: Edit saved report now includes organizer and opens the collapsible builder
   const handleEditSavedReport = async (report) => {
     try {
+      setShowBuilder(true);
+      setTimeout(() => {
+        builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
+
       // Store original state so we can restore if user cancels
       setEditState({
         editingReportId: report.id,
@@ -533,19 +761,46 @@ const CustomReportsBuilder = () => {
             description: response.report.description,
             measure: response.report.measure,
             filters: reportState.filters,
-            organizer: reportState.organizer, // Include organizer
+            organizer: reportState.organizer,
+            organizerDescription: response.report.organizerDescription || expandedReport.organizerDescription,
             sortConfig: reportState.sortConfig,
-            viewType: reportState.viewType
+            viewType: reportState.viewType,
+            data: dataCache.formattedData.length > 0 ? dataCache.formattedData : expandedReport.data,
+            rawData: dataCache.rawResults.length > 0 ? dataCache.rawResults : expandedReport.rawData,
+            metadata: dataCache.apiResponse || expandedReport.metadata,
+            lastLoaded: new Date().toISOString()
           });
           setExpandedReports(newExpandedReports);
         }
 
-        // Clear edit state
+        // Keep top-3 summary card preview in sync
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          const existing = next.get(editState.editingReportId) || {};
+          next.set(editState.editingReportId, {
+            ...existing,
+            filters: reportState.filters,
+            organizer: reportState.organizer,
+            organizerDescription: response.report.organizerDescription || existing.organizerDescription,
+            sortConfig: reportState.sortConfig,
+            viewType: reportState.viewType,
+            data: dataCache.formattedData.length > 0 ? dataCache.formattedData : existing.data || [],
+            rawData: dataCache.rawResults.length > 0 ? dataCache.rawResults : existing.rawData || [],
+            metadata: dataCache.apiResponse || existing.metadata,
+            lastLoaded: new Date().toISOString(),
+            loading: false,
+            error: false
+          });
+          return next;
+        });
+
+        // Clear edit state and collapse builder back to dashboard view
         setEditState({
           editingReportId: null,
           isEditing: false,
           originalReportState: null
         });
+        setShowBuilder(false);
 
         console.log('Report updated successfully:', response.report.name);
       }
@@ -611,17 +866,37 @@ const CustomReportsBuilder = () => {
           response
         );
 
-        // Update the expanded report with fresh data
-        const newExpandedReports = new Map(expandedReports);
-        newExpandedReports.set(reportId, {
-          ...expandedReport,
-          data: formattedData,
-          rawData: response.results,
-          metadata: response,
-          lastLoaded: new Date().toISOString(),
-          hasCache: true
+        // Update both expanded report and top-3 summary card preview with fresh data
+        const now = new Date().toISOString();
+        snapshotReportRects(reportId);
+        setExpandedReports(prev => {
+          const next = new Map(prev);
+          next.set(reportId, {
+            ...expandedReport,
+            data: formattedData,
+            rawData: response.results,
+            metadata: response,
+            lastLoaded: now,
+            hasCache: true
+          });
+          return next;
         });
-        setExpandedReports(newExpandedReports);
+
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          const existing = next.get(reportId) || {};
+          next.set(reportId, {
+            ...existing,
+            data: formattedData,
+            rawData: response.results,
+            metadata: response,
+            lastLoaded: now,
+            hasCache: true,
+            loading: false,
+            error: false
+          });
+          return next;
+        });
 
         console.log('Refreshed report data:', expandedReport.name);
       }
@@ -666,12 +941,18 @@ const CustomReportsBuilder = () => {
           deletingReportName: ''
         }));
 
-        // Remove from expanded reports if currently expanded
+        // Remove from expanded reports and preview cache
         if (expandedReports.has(saveState.deletingReportId)) {
           const newExpandedReports = new Map(expandedReports);
           newExpandedReports.delete(saveState.deletingReportId);
           setExpandedReports(newExpandedReports);
         }
+
+        setReportPreviews(prev => {
+          const next = new Map(prev);
+          next.delete(saveState.deletingReportId);
+          return next;
+        });
 
         // Clear editing state if this report was being edited
         if (editState.editingReportId === saveState.deletingReportId) {
@@ -839,336 +1120,333 @@ const CustomReportsBuilder = () => {
             onRetry={testConnection}
           />
 
-          {/* Saved Reports Section (only show in dashboard context) */}
-          {isInDashboard && saveState.savedReports.length > 0 && (
-            <div className="bg-white rounded-lg border border-blue-200 p-6">
-              <div className="flex items-center space-x-2 mb-4">
-                <Star className="w-5 h-5 text-blue-600" />
-                <h3 className="text-lg font-semibold text-gray-800">Saved Reports in this Dashboard</h3>
-                <span className="text-sm text-gray-500">
-                  ({expandedReports.size} expanded)
-                </span>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
-                {saveState.savedReports.map((report) => {
-                  const isExpanded = expandedReports.has(report.id);
-                  const isLoading = loadingReports.has(report.id);
-                  const isCurrentlyEditing = editState.editingReportId === report.id;
-                  
-                  return (
+          {/* 1. Saved Reports Top-3 Summary Cards (only shows collapsed reports — expanded cards move below) */}
+          {isInDashboard && saveState.savedReports.length > 0 && (() => {
+            const collapsedReports = saveState.savedReports.filter(
+              (report) => !expandedReports.has(report.id)
+            );
+            if (collapsedReports.length === 0) return null;
+
+            return (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <LayoutGrid className="w-4 h-4 text-gray-500" />
+                    <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+                      Saved Reports
+                    </h2>
+                    <span className="text-xs text-gray-400">
+                      {collapsedReports.length}
+                      {expandedReports.size > 0 ? ` · ${expandedReports.size} expanded below` : ''}
+                    </span>
+                  </div>
+                  {expandedReports.size > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleMinimizeAllReports}
+                      className="text-xs font-medium text-gray-500 hover:text-gray-800 transition-colors"
+                    >
+                      Minimize all
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {collapsedReports.map((report) => (
                     <div
                       key={report.id}
-                      className={`group relative p-4 border rounded-lg cursor-pointer transition-all ${
-                        isCurrentlyEditing
-                          ? 'border-orange-500 bg-orange-50 shadow-md'
-                          : isExpanded 
-                            ? 'border-blue-500 bg-blue-50 shadow-md' 
-                            : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50'
-                      }`}
-                      onClick={() => !isLoading && !isCurrentlyEditing && handleLoadSavedReport(report.id, report.name)}
+                      ref={(el) => registerReportElement(report.id, el)}
                     >
-                      {/* Action buttons - appear on hover */}
-                      <div className="absolute top-2 right-2 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleEditSavedReport(report);
-                            setSaveState(prev => ({
-                              ...prev,
-                              saveName: report.name,
-                              saveDescription: report.description || ''
-                            }));
-                          }}
-                          className="p-1.5 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                          title="Edit report"
-                        >
-                          <Edit3 className="w-3 h-3 text-gray-600" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteSavedReport(report);
-                          }}
-                          className="p-1.5 bg-white border border-gray-300 rounded-md hover:bg-red-50 hover:border-red-300"
-                          title="Delete report"
-                        >
-                          <Trash2 className="w-3 h-3 text-red-600" />
-                        </button>
+                      <SavedReportCard
+                        report={report}
+                        preview={reportPreviews.get(report.id)}
+                        isExpanded={false}
+                        isLoading={loadingReports.has(report.id)}
+                        isEditing={editState.editingReportId === report.id}
+                        onToggleExpand={() => handleLoadSavedReport(report.id, report.name)}
+                        onEdit={() => {
+                          handleEditSavedReport(report);
+                          setSaveState(prev => ({
+                            ...prev,
+                            saveName: report.name,
+                            saveDescription: report.description || ''
+                          }));
+                        }}
+                        onDelete={() => handleDeleteSavedReport(report)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
+
+          {/* 2. Expanded Full Reports (supports multiple expanded reports at once) */}
+          {isInDashboard && expandedReports.size > 0 && (
+            <section className="space-y-4">
+              {expandedReports.size > 1 && saveState.savedReports.every(r => expandedReports.has(r.id)) && (
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={handleMinimizeAllReports}
+                    className="text-xs font-medium text-gray-500 hover:text-gray-800 transition-colors"
+                  >
+                    Minimize all
+                  </button>
+                </div>
+              )}
+              {Array.from(expandedReports.values()).map((report) => {
+                const sortedData = report.data.length > 0 ? sortData(report.data, report.sortConfig) : [];
+                const savedMeta = saveState.savedReports.find(r => r.id === report.id) || report;
+
+                return (
+                  <div
+                    key={report.id}
+                    ref={(el) => registerReportElement(report.id, el)}
+                    className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
+                  >
+                    {/* Compact Single-Row Report Header */}
+                    <div className="px-4 py-3 border-b border-gray-200 bg-gray-50/70 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <h3 className="text-base font-semibold text-gray-900 truncate">
+                          {report.name}
+                        </h3>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium">
+                          {report.measure}
+                        </span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-xs">
+                          {report.organizerDescription || 'All Games'}
+                        </span>
+                        {Array.isArray(report.filters) && report.filters.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {report.filters.map((f, idx) => (
+                              <span
+                                key={f.id ?? idx}
+                                className="inline-flex items-center px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 text-xs"
+                              >
+                                {f.type} {f.operator}{' '}
+                                {f.values?.length > 0
+                                  ? f.values.join(', ')
+                                  : f.operator === 'between'
+                                    ? `${f.value}-${f.value2}`
+                                    : f.value}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <span className="text-xs text-gray-400">
+                          {sortedData.length} {report.measure === 'Teams' ? 'teams' : 'players'}
+                        </span>
                       </div>
 
-                      <div className="flex items-start justify-between mb-2 pr-16">
-                        <h4 className="font-medium text-gray-900 truncate">{report.name}</h4>
-                        <div className="flex items-center space-x-1 flex-shrink-0">
-                          {isLoading && (
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                          )}
-                          {report.isFavorite && (
-                            <Heart className="w-4 h-4 text-red-500 fill-current" />
-                          )}
-                          {isExpanded && (
-                            <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                          )}
-                          {isCurrentlyEditing && (
-                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
-                          )}
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleEditSavedReport(savedMeta);
+                            setSaveState(prev => ({
+                              ...prev,
+                              saveName: savedMeta.name,
+                              saveDescription: savedMeta.description || ''
+                            }));
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                          title="Edit report in builder"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRefreshExpandedReport(report.id)}
+                          disabled={loadingReports.has(report.id)}
+                          className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          title="Refresh report data"
+                        >
+                          <RefreshCw className={`w-4 h-4 ${loadingReports.has(report.id) ? 'animate-spin' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCloseExpandedReport(report.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                          title="Minimize back to summary card"
+                        >
+                          <Minimize2 className="w-3.5 h-3.5" />
+                          <span>Minimize</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Full Report Table */}
+                    <div className="p-4">
+                      {loadingReports.has(report.id) ? (
+                        <div className="flex items-center justify-center py-8">
+                          <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-blue-600 mr-3"></div>
+                          <span className="text-sm text-gray-600">Refreshing report data...</span>
                         </div>
-                      </div>
-                      
-                      {report.description && (
-                        <p className="text-sm text-gray-600 mb-2 line-clamp-2">{report.description}</p>
-                      )}
-                      
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <span className="bg-gray-100 px-2 py-1 rounded">{report.measure}</span>
-                        <span>{report.viewCount} views</span>
-                      </div>
-                      
-                      {/* Organizer info */}
-                      <div className="mt-2 text-xs text-blue-600">
-                        📊 {report.organizerDescription || 'All Games'}
-                      </div>
-                      
-                      {report.hasCachedData && (
-                        <div className="mt-2 text-xs text-green-600">⚡ Cached data available</div>
-                      )}
-                      
-                      {isExpanded && (
-                        <div className="mt-2 text-xs text-blue-600 font-medium">
-                          ✓ Expanded below
-                        </div>
-                      )}
-                      
-                      {isCurrentlyEditing && (
-                        <div className="mt-2 text-xs text-orange-600 font-medium">
-                          ✏️ Currently editing
+                      ) : sortedData.length > 0 ? (
+                        <ReportResults
+                          results={sortedData}
+                          rawApiResponse={report.metadata}
+                          measure={report.measure}
+                          viewType={report.viewType}
+                          sortConfig={report.sortConfig}
+                          isLoading={false}
+                          filters={report.filters}
+                          detectedViewType={report.viewType}
+                          needsNewFetch={false}
+                          organizer={report.organizer}
+                          onViewTypeChange={(newViewType) => {
+                            const newExpandedReports = new Map(expandedReports);
+                            newExpandedReports.set(report.id, {
+                              ...report,
+                              viewType: newViewType
+                            });
+                            setExpandedReports(newExpandedReports);
+                          }}
+                          onSortChange={(newSortConfig) => {
+                            const newExpandedReports = new Map(expandedReports);
+                            newExpandedReports.set(report.id, {
+                              ...report,
+                              sortConfig: newSortConfig
+                            });
+                            setExpandedReports(newExpandedReports);
+                          }}
+                          onFiltersChange={() => {}}
+                        />
+                      ) : (
+                        <div className="text-center py-8 text-sm text-gray-500">
+                          <p>No results matched this report. Click refresh to check latest data.</p>
                         </div>
                       )}
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
-              {/* Expanded Reports Display */}
-              {expandedReports.size > 0 && (
-                <div className="space-y-6">
-                  <div className="border-t border-gray-200 pt-6">
-                    <h4 className="text-md font-semibold text-gray-800 mb-4 flex items-center">
-                      <ChevronDown className="w-4 h-4 mr-2" />
-                      Expanded Reports ({expandedReports.size})
-                    </h4>
-                    
-                    {Array.from(expandedReports.values()).map((report) => {
-                      const sortedData = report.data.length > 0 ? sortData(report.data, report.sortConfig) : [];
-                      
-                      return (
-                        <div key={report.id} className="border border-gray-200 rounded-lg mb-6 bg-white shadow-sm">
-                          {/* Report Header */}
-                          <div className="p-4 border-b border-gray-200 bg-gray-50">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-3">
-                                <div className="flex items-center space-x-2">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const newExpandedReports = new Map(expandedReports);
-                                      newExpandedReports.set(report.id, {
-                                        ...report,
-                                        minimized: !report.minimized
-                                      });
-                                      setExpandedReports(newExpandedReports);
-                                    }}
-                                    className="p-1 text-gray-500 hover:text-gray-700"
-                                  >
-                                    {report.minimized ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
-                                  </button>
-                                  <h3 className="text-lg font-semibold text-gray-900">{report.name}</h3>
-                                </div>
-                                
-                                <div className="flex items-center space-x-2">
-                                  <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-medium">
-                                    {report.measure}
-                                  </span>
-                                  <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-xs">
-                                    {report.viewType}
-                                  </span>
-                                  <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded text-xs">
-                                    📊 {report.organizerDescription}
-                                  </span>
-                                  {report.hasCache && (
-                                    <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">
-                                      Cached
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              
-                              <div className="flex items-center space-x-2">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRefreshExpandedReport(report.id);
-                                  }}
-                                  disabled={loadingReports.has(report.id)}
-                                  className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
-                                  title="Refresh report data"
-                                >
-                                  <RefreshCw className={`w-4 h-4 ${loadingReports.has(report.id) ? 'animate-spin' : ''}`} />
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleCloseExpandedReport(report.id);
-                                  }}
-                                  className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-100 rounded-lg transition-colors"
-                                  title="Close report"
-                                >
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
-                            
-                            {report.description && (
-                              <p className="text-sm text-gray-600 mt-2">{report.description}</p>
-                            )}
-                            
-                            <div className="flex items-center justify-between mt-3 text-xs text-gray-500">
-                              <div className="flex items-center space-x-4">
-                                <span>{report.filters.length} filters applied</span>
-                                <span>📊 {report.organizerDescription || 'All Games'}</span>
-                                <span>{sortedData.length} results</span>
-                                {report.lastLoaded && (
-                                  <span>Updated: {new Date(report.lastLoaded).toLocaleTimeString()}</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          
-                          {/* Report Content */}
-                          {!report.minimized && (
-                            <div className="p-4">
-                              {loadingReports.has(report.id) ? (
-                                <div className="flex items-center justify-center py-8">
-                                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
-                                  <span className="text-gray-600">Loading report data...</span>
-                                </div>
-                              ) : sortedData.length > 0 ? (
-                                <ReportResults
-                                  results={sortedData}
-                                  rawApiResponse={report.metadata}
-                                  measure={report.measure}
-                                  viewType={report.viewType}
-                                  sortConfig={report.sortConfig}
-                                  isLoading={false}
-                                  filters={report.filters}
-                                  detectedViewType={report.viewType}
-                                  needsNewFetch={false}
-                                  organizer={report.organizer}
-                                  onViewTypeChange={(newViewType) => {
-                                    const newExpandedReports = new Map(expandedReports);
-                                    newExpandedReports.set(report.id, {
-                                      ...report,
-                                      viewType: newViewType
-                                    });
-                                    setExpandedReports(newExpandedReports);
-                                  }}
-                                  onSortChange={(newSortConfig) => {
-                                    const newExpandedReports = new Map(expandedReports);
-                                    newExpandedReports.set(report.id, {
-                                      ...report,
-                                      sortConfig: newSortConfig
-                                    });
-                                    setExpandedReports(newExpandedReports);
-                                  }}
-                                  onFiltersChange={() => {}} // Read-only for saved reports
-                                />
-                              ) : (
-                                <div className="text-center py-8 text-gray-500">
-                                  <p>No cached data available. Click refresh to load fresh data.</p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+          {/* 3. Report Builder Row (collapsible behind "+ New Report" when dashboard has saved reports) */}
+          <section ref={builderRef}>
+            {isInDashboard && saveState.savedReports.length > 0 && !showBuilder && !editState.isEditing ? (
+              <div className="bg-white rounded-xl border border-dashed border-gray-300 px-5 py-3.5 flex items-center justify-between hover:border-blue-400 transition-colors">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowBuilder(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>New Report</span>
+                  </button>
+                  <span className="text-sm text-gray-500">
+                    Build a custom report and save it to this dashboard
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="max-w-5xl space-y-3">
+                  {isInDashboard && saveState.savedReports.length > 0 && (
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+                      <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+                        {editState.isEditing ? `Editing Report: ${saveState.saveName || 'Saved Report'}` : 'New Report Builder'}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editState.isEditing) {
+                            handleCancelEdit();
+                          }
+                          setShowBuilder(false);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-md hover:bg-gray-100 transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>{editState.isEditing ? 'Cancel Edit' : 'Hide Builder'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden text-left">
+                    <div className="flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-gray-200 border-b border-gray-200">
+                      <div className="p-4 md:w-60 flex-shrink-0">
+                        <MeasureSection
+                          measure={reportState.measure}
+                          onMeasureChange={(measure) => {
+                            setReportState(prev => ({ 
+                              ...prev, 
+                              measure,
+                              organizer: { type: 'all_games' }
+                            }));
+                            setDataCache(prev => ({ ...prev, isStale: true }));
+                          }}
+                          disabled={uiState.connectionStatus === 'failed'}
+                        />
+                      </div>
+
+                      <div className="p-4 flex-1 min-w-0">
+                        <OrganizerSection
+                          measure={reportState.measure}
+                          organizer={reportState.organizer}
+                          connectionStatus={uiState.connectionStatus}
+                          onOrganizerChange={handleOrganizerChange}
+                          disabled={uiState.connectionStatus === 'failed'}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-4">
+                      <FilterSection
+                        measure={reportState.measure}
+                        filters={reportState.filters}
+                        teams={uiState.teams}
+                        connectionStatus={uiState.connectionStatus}
+                        onFiltersChange={handleFiltersChange}
+                      />
+                    </div>
+
+                    <div className="px-4 py-3 bg-gray-50/70 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <RequirementsWarning
+                          canGenerate={canGenerateReport}
+                          isLoading={uiState.isLoading}
+                          connectionStatus={uiState.connectionStatus}
+                          measure={reportState.measure}
+                          filtersCount={reportState.filters.length}
+                          organizer={reportState.organizer}
+                        />
+                      </div>
+                      <GenerateReportButton
+                        canGenerate={canGenerateReport}
+                        isLoading={uiState.isLoading}
+                        onGenerate={generateReport}
+                        needsNewFetch={needsNewFetch}
+                      />
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
-          )}
-          
-          {/* UPDATED: Main report builder sections with organizer */}
-          <div className="grid grid-cols-1 lg:grid-cols-6 gap-6 items-start">
-            <div className="lg:col-span-1">
-              <MeasureSection
-                measure={reportState.measure}
-                onMeasureChange={(measure) => {
-                  setReportState(prev => ({ 
-                    ...prev, 
-                    measure,
-                    organizer: { type: 'all_games' } // Reset organizer when measure changes
-                  }));
-                  setDataCache(prev => ({ ...prev, isStale: true }));
-                }}
-                disabled={uiState.connectionStatus === 'failed'}
-              />
-            </div>
 
-            <div className="lg:col-span-3">
-              <FilterSection
-                measure={reportState.measure}
-                filters={reportState.filters}
-                teams={uiState.teams}
-                connectionStatus={uiState.connectionStatus}
-                onFiltersChange={handleFiltersChange}
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <OrganizerSection
-                measure={reportState.measure}
-                organizer={reportState.organizer}
-                connectionStatus={uiState.connectionStatus}
-                onOrganizerChange={handleOrganizerChange}
-                disabled={uiState.connectionStatus === 'failed'}
-              />
-            </div>
-          </div>
-
-          <GenerateReportButton
-            canGenerate={canGenerateReport}
-            isLoading={uiState.isLoading}
-            onGenerate={generateReport}
-            needsNewFetch={needsNewFetch}
-          />
-
-          <RequirementsWarning
-            canGenerate={canGenerateReport}
-            isLoading={uiState.isLoading}
-            connectionStatus={uiState.connectionStatus}
-            measure={reportState.measure}
-            filtersCount={reportState.filters.length}
-            organizer={reportState.organizer}
-          />
-
-          <ReportResults
-            results={displayData}
-            rawApiResponse={dataCache.apiResponse}
-            measure={reportState.measure}
-            viewType={reportState.viewType}
-            sortConfig={reportState.sortConfig}
-            isLoading={uiState.isLoading}
-            filters={reportState.filters}
-            detectedViewType={detectedViewType}
-            needsNewFetch={needsNewFetch}
-            organizer={reportState.organizer}
-            onViewTypeChange={handleViewChange}
-            onSortChange={handleSortChange}
-            onFiltersChange={handleFiltersChange}
-            canSave={canSaveReport}
-            onSaveReport={() => setSaveState(prev => ({ ...prev, showSaveModal: true }))}
-          />
+                <ReportResults
+                  results={displayData}
+                  rawApiResponse={dataCache.apiResponse}
+                  measure={reportState.measure}
+                  viewType={reportState.viewType}
+                  sortConfig={reportState.sortConfig}
+                  isLoading={uiState.isLoading}
+                  filters={reportState.filters}
+                  detectedViewType={detectedViewType}
+                  needsNewFetch={needsNewFetch}
+                  organizer={reportState.organizer}
+                  onViewTypeChange={handleViewChange}
+                  onSortChange={handleSortChange}
+                  onFiltersChange={handleFiltersChange}
+                  canSave={canSaveReport}
+                  onSaveReport={() => setSaveState(prev => ({ ...prev, showSaveModal: true }))}
+                />
+              </div>
+            )}
+          </section>
         </div>
       </div>
 

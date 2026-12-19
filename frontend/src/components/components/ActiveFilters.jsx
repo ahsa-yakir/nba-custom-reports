@@ -19,10 +19,10 @@ const ActiveFilters = ({ filters, editingFilterIndex = null, onEditFilter, onRem
   };
 
   return (
-    <div className="mt-4">
-      <h4 className="text-sm font-medium text-gray-700 mb-3">
-        Active Filters: <span className="text-xs font-normal text-gray-500">(Click to edit)</span>
-      </h4>
+    <div className="mt-3 text-left">
+      <div className="text-xs font-medium text-gray-500 mb-2">
+        Active Filters <span className="font-normal text-gray-400">(click to edit)</span>
+      </div>
       <div className="flex flex-wrap gap-2">
         {filters.map((filter, index) => {
           const isBeingEdited = editingFilterIndex === index;

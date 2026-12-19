@@ -86,7 +86,7 @@ const FilterBuilder = ({
         <select
           value={newFilter.value}
           onChange={(e) => handleValueChange('value', e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+          className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white disabled:bg-gray-100"
         >
           <option value="">Select Value</option>
           {selectedOption.options.map(option => (
@@ -105,7 +105,7 @@ const FilterBuilder = ({
             value={newFilter.value}
             onChange={(e) => handleValueChange('value', e.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white disabled:bg-gray-100"
           />
           <input
             type="number"
@@ -113,7 +113,7 @@ const FilterBuilder = ({
             value={newFilter.value2}
             onChange={(e) => handleValueChange('value2', e.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white disabled:bg-gray-100"
           />
         </div>
       );
@@ -126,19 +126,19 @@ const FilterBuilder = ({
         value={newFilter.value}
         onChange={(e) => handleValueChange('value', e.target.value)}
         onKeyDown={handleKeyDown}
-        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+        className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white disabled:bg-gray-100"
         disabled={!newFilter.operator}
       />
     );
   };
 
   return (
-    <div className={`p-4 rounded-lg border transition-colors ${
-      isEditing ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200'
+    <div className={`p-3.5 rounded-lg border text-left transition-colors ${
+      isEditing ? 'bg-blue-50 border-blue-300' : 'bg-gray-50/80 border-gray-200'
     }`}>
-      <div className="flex items-center justify-between mb-3">
-        <h4 className={`text-sm font-medium ${isEditing ? 'text-blue-800' : 'text-gray-700'}`}>
-          {isEditing ? 'Edit Filter:' : 'Add Filter:'}
+      <div className="flex items-center justify-between mb-2.5">
+        <h4 className={`text-xs font-semibold uppercase tracking-wide ${isEditing ? 'text-blue-700' : 'text-gray-500'}`}>
+          {isEditing ? 'Edit Filter' : 'Add Filter'}
         </h4>
         {isEditing && onCancelEdit && (
           <button
@@ -151,14 +151,14 @@ const FilterBuilder = ({
           </button>
         )}
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Filter Type</label>
+        <div className="md:col-span-3">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Filter Type</label>
           <select
             value={newFilter.type}
             onChange={(e) => handleTypeChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white"
           >
             <option value="">Select Type</option>
             {filterOptions.map(option => (
@@ -167,12 +167,12 @@ const FilterBuilder = ({
           </select>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Operator</label>
+        <div className="md:col-span-3">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Operator</label>
           <select
             value={newFilter.operator}
             onChange={(e) => handleOperatorChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
+            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white"
             disabled={!newFilter.type}
           >
             <option value="">Select Operator</option>
@@ -182,22 +182,22 @@ const FilterBuilder = ({
           </select>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 mb-1">Value</label>
+        <div className="md:col-span-4">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Value</label>
           {renderValueInput()}
         </div>
 
-        <div className="flex items-end">
+        <div className="md:col-span-2">
           <button
             type="button"
             onClick={onAddFilter}
             disabled={!isValidFilter()}
-            className={`w-full flex items-center justify-center space-x-2 px-4 py-2 rounded-lg font-medium transition-colors ${
+            className={`w-full flex items-center justify-center space-x-1.5 px-4 py-1.5 text-sm rounded-lg font-medium transition-colors ${
               isValidFilter()
                 ? isEditing
                   ? 'bg-blue-600 text-white hover:bg-blue-700'
-                  : 'bg-green-500 text-white hover:bg-green-600'
-                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  : 'bg-green-600 text-white hover:bg-green-700'
+                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
             }`}
           >
             <Check className="w-4 h-4" />
