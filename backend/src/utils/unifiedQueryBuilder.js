@@ -203,12 +203,13 @@ const buildUnifiedQuery = (measure, filters, sortConfig, limit = 100) => {
   };
 };
 
-// Updated to use metadata system instead of hardcoded lists
+// Updated to use metadata system — supports combining traditional, advanced, and hustle/misc/tracking
 const analyzeFilterTypes = (filters) => {
   const measureColumns = { ...PLAYER_COLUMNS, ...TEAM_COLUMNS };
   
   let hasTraditional = false;
   let hasAdvanced = false;
+  let hasHustle = false;
   let hasIdentity = false;
   
   filters.forEach(filter => {
@@ -221,18 +222,24 @@ const analyzeFilterTypes = (filters) => {
         case 'advanced':
           hasAdvanced = true;
           break;
+        case 'hustle':
+          hasHustle = true;
+          break;
         case 'identity':
           hasIdentity = true;
           break;
       }
     }
   });
+
+  const activeCategories = [hasTraditional, hasAdvanced, hasHustle].filter(Boolean).length;
   
   return {
     hasTraditional,
     hasAdvanced,
+    hasHustle,
     hasIdentity,
-    isMixed: hasTraditional && hasAdvanced,
+    isMixed: activeCategories > 1,
     filterTypes: filters.map(f => f.type)
   };
 };
@@ -242,6 +249,8 @@ const getRecommendedViewType = (filters) => {
   
   if (analysis.isMixed) {
     return 'custom';
+  } else if (analysis.hasHustle) {
+    return 'hustle';
   } else if (analysis.hasAdvanced) {
     return 'advanced';
   } else {
@@ -254,10 +263,14 @@ const getActiveColumns = (filters, measure) => {
     ? ['Name', 'TEAM', 'AGE', 'Games Played']
     : ['Team', 'Games Played'];
   
-  // Get unique filter types (these become active columns)
-  const filterColumns = [...new Set(filters.map(f => f.type))];
+  const columnMapping = {
+    'Team': measure === 'Players' ? 'TEAM' : 'Team',
+    'Age': 'AGE',
+    'Points': 'PTS'
+  };
   
-  // Combine base columns with filter columns, removing duplicates
+  const filterColumns = [...new Set(filters.map(f => columnMapping[f.type] || f.type))];
+  
   const allColumns = [...baseColumns];
   filterColumns.forEach(col => {
     if (!allColumns.includes(col)) {

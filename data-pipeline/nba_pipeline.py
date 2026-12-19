@@ -15,6 +15,8 @@ from initialize_active_players import PlayerInitializer
 from extractors.traditionalExtractor import TraditionalStatsExtractor
 from extractors.advancedExtractor import AdvancedStatsExtractor
 from extractors.careerExtractor import CareerStatsExtractor
+from extractors.hustleMiscExtractor import HustleMiscExtractor
+from extractors.scoringFourFactorsExtractor import ScoringFourFactorsExtractor
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -31,6 +33,8 @@ class NBADataPipeline:
         self.traditional_extractor = TraditionalStatsExtractor(db_config)
         self.advanced_extractor = AdvancedStatsExtractor(db_config)
         self.career_extractor = CareerStatsExtractor(db_config)
+        self.hustle_misc_extractor = HustleMiscExtractor(db_config)
+        self.scoring_ff_extractor = ScoringFourFactorsExtractor(db_config)
     
     def clear_all_data(self):
         """Clear all data from database in correct order"""
@@ -58,6 +62,12 @@ class NBADataPipeline:
             
             logger.info("  - Clearing player season totals (regular)...")
             cursor.execute('DELETE FROM player_season_totals_regular')
+            
+            logger.info("  - Clearing player hustle/misc stats...")
+            cursor.execute('DELETE FROM player_hustle_misc_stats')
+            
+            logger.info("  - Clearing team hustle/misc stats...")
+            cursor.execute('DELETE FROM team_hustle_misc_stats')
             
             # Delete existing stats in original order
             logger.info("  - Clearing player advanced stats...")
@@ -162,6 +172,16 @@ class NBADataPipeline:
         """Load only advanced stats for a date range (assumes traditional stats already exist)"""
         logger.info(f"📈 Loading advanced stats only from {start_date} to {end_date}")
         self.advanced_extractor.extract_advanced_stats_for_date_range(start_date, end_date)
+    
+    def load_hustle_date_range(self, start_date: date, end_date: date):
+        """Load hustle, misc, and tracking stats for completed games in a date range"""
+        logger.info(f"💪 Loading hustle/misc/tracking stats from {start_date} to {end_date}")
+        self.hustle_misc_extractor.extract_for_date_range(start_date, end_date)
+    
+    def load_scoring_date_range(self, start_date: date, end_date: date):
+        """Load scoring breakdown & four factors stats for completed games in a date range"""
+        logger.info(f"🎯 Loading scoring & four factors stats from {start_date} to {end_date}")
+        self.scoring_ff_extractor.extract_for_date_range(start_date, end_date)
     
     # NEW CAREER STATISTICS METHODS
     
@@ -306,11 +326,13 @@ def main():
             # Setup players only
             pipeline.setup_players(season=season_arg)
             
-        elif command in ["load", "load-basic", "load-advanced"]:
+        elif command in ["load", "load-basic", "load-advanced", "load-hustle", "load-scoring"]:
             # Determine what to load
             load_traditional = command in ["load", "load-basic"]
             load_advanced_stats = command in ["load", "load-advanced"]
             advanced_only = command == "load-advanced"
+            hustle_only = command == "load-hustle"
+            scoring_only = command == "load-scoring"
             
             # Load games
             if len(sys.argv) < 3:
@@ -334,7 +356,11 @@ def main():
                         print("Start date must be before or equal to end date")
                         sys.exit(1)
                     
-                    if advanced_only:
+                    if scoring_only:
+                        pipeline.load_scoring_date_range(start_date, end_date)
+                    elif hustle_only:
+                        pipeline.load_hustle_date_range(start_date, end_date)
+                    elif advanced_only:
                         pipeline.load_advanced_only_date_range(start_date, end_date)
                     elif load_traditional:
                         pipeline.load_date_range(start_date, end_date, load_advanced=load_advanced_stats)
@@ -350,7 +376,11 @@ def main():
                 try:
                     target_date = parse_date(date_str)
                     
-                    if advanced_only:
+                    if scoring_only:
+                        pipeline.load_scoring_date_range(target_date, target_date)
+                    elif hustle_only:
+                        pipeline.load_hustle_date_range(target_date, target_date)
+                    elif advanced_only:
                         pipeline.load_advanced_only_date(target_date)
                     elif load_traditional:
                         pipeline.load_date(target_date, load_advanced=load_advanced_stats)

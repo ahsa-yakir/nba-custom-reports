@@ -8,6 +8,10 @@ export const getColumnsForView = (viewType, measure, apiResponse, filters) => {
       return getTraditionalColumns(measure);
     case 'advanced':
       return getAdvancedColumns(measure);
+    case 'hustle':
+      return getHustleColumns(measure);
+    case 'scoring':
+      return getScoringColumns(measure);
     case 'custom':
       return getCustomColumns(measure, filters, apiResponse);
     default:
@@ -47,6 +51,36 @@ export const getAdvancedColumns = (measure) => {
       'PIE', 'Pace'
     ];
   }
+};
+
+export const getHustleColumns = (measure) => {
+  if (measure === 'Players') {
+    return [
+      'Name', 'TEAM', 'AGE', 'Games Played', 'Paint PTS', 'Fast Break PTS',
+      'Second Chance PTS', 'PTS Off TOV', 'Fouls Drawn', 'Contested Shots',
+      'Deflections', 'Charges Drawn', 'Screen Assists', 'Loose Balls', 'Box Outs',
+      'Touches', 'Passes', 'Distance', 'Speed', 'Secondary AST',
+      'Contested FG%', 'Rim DFG%'
+    ];
+  } else {
+    return [
+      'Team', 'Games Played', 'Paint PTS', 'Fast Break PTS', 'Second Chance PTS',
+      'PTS Off TOV', 'Opp Paint PTS', 'Opp Fast Break PTS', 'Contested Shots',
+      'Deflections', 'Screen Assists', 'Loose Balls', 'Box Outs', 'Touches', 'Passes'
+    ];
+  }
+};
+
+export const getScoringColumns = (measure) => {
+  const base = measure === 'Players'
+    ? ['Name', 'TEAM', 'AGE', 'Games Played']
+    : ['Team', 'Games Played'];
+  return [
+    ...base,
+    '%FGA 3PT', '%PTS 3PT', '%PTS Paint', '%PTS Midrange', '%PTS Fast Break',
+    '%PTS FT', '%PTS Off TOV', '%AST FGM', '%UAST FGM', '%AST 3PM', '%UAST 2PM',
+    'FTA Rate', 'Opp eFG%', 'Opp FTA Rate', 'Opp TOV%', 'Opp OREB%'
+  ];
 };
 
 export const getCustomColumns = (measure, filters, apiResponse) => {
@@ -162,7 +196,47 @@ export const getColumnKey = (column) => {
     'Rebound %': 'rebound_percentage',
     'Turnover %': 'turnover_percentage',
     'PIE': 'pie',
-    'Pace': 'pace'
+    'Pace': 'pace',
+
+    // Hustle, Misc & Tracking columns
+    'Paint PTS': 'points_paint',
+    'Fast Break PTS': 'points_fast_break',
+    'Second Chance PTS': 'points_second_chance',
+    'PTS Off TOV': 'points_off_turnovers',
+    'Opp Paint PTS': 'opp_points_paint',
+    'Opp Fast Break PTS': 'opp_points_fast_break',
+    'Fouls Drawn': 'fouls_drawn',
+    'Contested Shots': 'contested_shots',
+    'Deflections': 'deflections',
+    'Charges Drawn': 'charges_drawn',
+    'Screen Assists': 'screen_assists',
+    'Loose Balls': 'loose_balls_recovered',
+    'Box Outs': 'box_outs',
+    'Touches': 'touches',
+    'Passes': 'passes',
+    'Distance': 'distance',
+    'Speed': 'speed',
+    'Secondary AST': 'secondary_assists',
+    'Contested FG%': 'contested_fg_pct',
+    'Rim DFG%': 'defended_at_rim_fg_pct',
+
+    // Scoring Breakdown & Four Factors columns
+    '%FGA 3PT': 'pct_fga_3pt',
+    '%PTS Midrange': 'pct_pts_midrange',
+    '%PTS 3PT': 'pct_pts_3pt',
+    '%PTS Paint': 'pct_pts_paint',
+    '%PTS Fast Break': 'pct_pts_fast_break',
+    '%PTS FT': 'pct_pts_ft',
+    '%PTS Off TOV': 'pct_pts_off_tov',
+    '%AST FGM': 'pct_ast_fgm',
+    '%UAST FGM': 'pct_uast_fgm',
+    '%AST 3PM': 'pct_ast_3pm',
+    '%UAST 2PM': 'pct_uast_2pm',
+    'FTA Rate': 'fta_rate',
+    'Opp eFG%': 'opp_efg_pct',
+    'Opp FTA Rate': 'opp_fta_rate',
+    'Opp TOV%': 'opp_tov_pct',
+    'Opp OREB%': 'opp_oreb_pct'
   };
   
   return columnMap[column] || column.toLowerCase().replace(/\s+/g, '_');

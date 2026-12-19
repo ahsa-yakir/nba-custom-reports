@@ -65,7 +65,7 @@ describe('metadata', () => {
         
         // Validate types
         expect(['string', 'numeric', 'percentage']).toContain(columnDef.type);
-        expect(['identity', 'traditional', 'advanced']).toContain(columnDef.category);
+        expect(['identity', 'traditional', 'advanced', 'hustle']).toContain(columnDef.category);
       });
     });
 
@@ -144,7 +144,7 @@ describe('metadata', () => {
         
         // Validate types
         expect(['string', 'numeric', 'percentage']).toContain(columnDef.type);
-        expect(['identity', 'traditional', 'advanced']).toContain(columnDef.category);
+        expect(['identity', 'traditional', 'advanced', 'hustle']).toContain(columnDef.category);
       });
     });
 
@@ -808,22 +808,24 @@ test('should maintain consistency between team mappings and direct access', () =
         .map(col => col.where)
         .filter(where => where !== null);
       
-      // Player columns should primarily use p., t., pgs., pas. prefixes
+      // Player columns should primarily use p., t., pgs., pas., phms. prefixes
       playerWheres.forEach(where => {
         const hasExpectedPrefix = where.startsWith('p.') || 
                                 where.startsWith('t.') || 
                                 where.startsWith('pgs.') || 
                                 where.startsWith('pas.') ||
+                                where.startsWith('phms.') ||
                                 where.startsWith('COUNT(') ||
                                 where.startsWith('CASE WHEN');
         expect(hasExpectedPrefix).toBe(true);
       });
       
-      // Team columns should primarily use t., tgs., tas. prefixes
+      // Team columns should primarily use t., tgs., tas., thms. prefixes
       teamWheres.forEach(where => {
         const hasExpectedPrefix = where.startsWith('t.') || 
                                 where.startsWith('tgs.') || 
                                 where.startsWith('tas.') ||
+                                where.startsWith('thms.') ||
                                 where.startsWith('COUNT(') ||
                                 where.startsWith('CASE WHEN');
         expect(hasExpectedPrefix).toBe(true);

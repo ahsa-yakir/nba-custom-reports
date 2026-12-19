@@ -13,7 +13,10 @@ class ValueConverter {
     const percentageColumns = [
     'FG%', '3P%', 'FT%', 'Usage %', 'True Shooting %', 'Effective FG%', 
     'Assist %', 'Offensive Rebound %', 'Defensive Rebound %', 'Rebound %', 
-    'Turnover %', 'Win %'
+    'Turnover %', 'Win %', 'Contested FG%', 'Rim DFG%',
+    '%FGA 3PT', '%PTS Midrange', '%PTS 3PT', '%PTS Paint', '%PTS Fast Break',
+    '%PTS FT', '%PTS Off TOV', '%AST FGM', '%UAST FGM', '%AST 3PM', '%UAST 2PM',
+    'Opp eFG%', 'Opp TOV%', 'Opp OREB%'
     ];
     return percentageColumns.includes(filterType);
   }

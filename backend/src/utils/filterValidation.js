@@ -21,7 +21,9 @@ const validateFilters = (filters, measure) => {
       errors.push(`Filter ${index + 1}: missing operator`);
     }
     
-    if (filter.operator === 'between' && (!filter.value || !filter.value2)) {
+    const isEmpty = (v) => v === '' || v === null || v === undefined;
+
+    if (filter.operator === 'between' && (isEmpty(filter.value) || isEmpty(filter.value2))) {
       errors.push(`Filter ${index + 1}: 'between' operator requires both value and value2`);
     }
     
@@ -29,7 +31,7 @@ const validateFilters = (filters, measure) => {
       errors.push(`Filter ${index + 1}: 'in' operator requires values array`);
     }
     
-    if (['greater than', 'less than', 'equals'].includes(filter.operator) && !filter.value) {
+    if (['greater than', 'less than', 'equals'].includes(filter.operator) && isEmpty(filter.value)) {
       errors.push(`Filter ${index + 1}: '${filter.operator}' operator requires value`);
     }
     
@@ -120,17 +122,40 @@ const getAvailableFilterTypes = (measure) => {
     'Defensive Rebound %', 'Rebound %', 'Turnover %', 'PIE', 'Pace'
   ];
   
+  const scoringFourFactorsFilters = [
+    '%FGA 3PT', '%PTS Midrange', '%PTS 3PT', '%PTS Paint', '%PTS Fast Break',
+    '%PTS FT', '%PTS Off TOV', '%AST FGM', '%UAST FGM', '%AST 3PM', '%UAST 2PM',
+    'FTA Rate', 'Opp eFG%', 'Opp FTA Rate', 'Opp TOV%', 'Opp OREB%'
+  ];
+
+  const hustlePlayerFilters = [
+    'Paint PTS', 'Fast Break PTS', 'Second Chance PTS', 'PTS Off TOV', 'Fouls Drawn',
+    'Contested Shots', 'Deflections', 'Charges Drawn', 'Screen Assists',
+    'Loose Balls', 'Box Outs', 'Touches', 'Passes', 'Distance', 'Speed',
+    'Secondary AST', 'Contested FG%', 'Rim DFG%',
+    ...scoringFourFactorsFilters
+  ];
+
+  const hustleTeamFilters = [
+    'Paint PTS', 'Fast Break PTS', 'Second Chance PTS', 'PTS Off TOV',
+    'Opp Paint PTS', 'Opp Fast Break PTS', 'Contested Shots', 'Deflections',
+    'Screen Assists', 'Loose Balls', 'Box Outs', 'Touches', 'Passes',
+    ...scoringFourFactorsFilters
+  ];
+
   if (measure === 'Players') {
     return {
       traditional: traditionalPlayerFilters,
       advanced: advancedPlayerFilters,
-      all: [...traditionalPlayerFilters, ...advancedPlayerFilters]
+      hustle: hustlePlayerFilters,
+      all: [...traditionalPlayerFilters, ...advancedPlayerFilters, ...hustlePlayerFilters]
     };
   } else {
     return {
       traditional: traditionalTeamFilters,
       advanced: advancedTeamFilters,
-      all: [...traditionalTeamFilters, ...advancedTeamFilters]
+      hustle: hustleTeamFilters,
+      all: [...traditionalTeamFilters, ...advancedTeamFilters, ...hustleTeamFilters]
     };
   }
 };

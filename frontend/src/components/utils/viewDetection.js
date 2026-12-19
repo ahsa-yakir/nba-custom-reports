@@ -17,6 +17,8 @@ export const detectViewType = (filters, apiResponse) => {
   // Determine based on filter analysis
   if (filterAnalysis.isMixed) {
     return 'custom';
+  } else if (filterAnalysis.hasHustle) {
+    return 'hustle';
   } else if (filterAnalysis.hasAdvanced) {
     return 'advanced';
   } else {
@@ -37,14 +39,28 @@ export const analyzeFilterTypes = (filters) => {
     'Assist Ratio', 'Offensive Rebound %', 'Defensive Rebound %', 'Rebound %',
     'Turnover %', 'PIE', 'Pace'
   ];
+
+  const hustleFilterTypes = [
+    'Paint PTS', 'Fast Break PTS', 'Second Chance PTS', 'PTS Off TOV',
+    'Opp Paint PTS', 'Opp Fast Break PTS', 'Fouls Drawn', 'Contested Shots',
+    'Deflections', 'Charges Drawn', 'Screen Assists', 'Loose Balls', 'Box Outs',
+    'Touches', 'Passes', 'Distance', 'Speed', 'Secondary AST',
+    'Contested FG%', 'Rim DFG%',
+    '%FGA 3PT', '%PTS Midrange', '%PTS 3PT', '%PTS Paint', '%PTS Fast Break',
+    '%PTS FT', '%PTS Off TOV', '%AST FGM', '%UAST FGM', '%AST 3PM', '%UAST 2PM',
+    'FTA Rate', 'Opp eFG%', 'Opp FTA Rate', 'Opp TOV%', 'Opp OREB%'
+  ];
   
   const hasTraditional = filters.some(filter => traditionalFilterTypes.includes(filter.type));
   const hasAdvanced = filters.some(filter => advancedFilterTypes.includes(filter.type));
+  const hasHustle = filters.some(filter => hustleFilterTypes.includes(filter.type));
+  const activeCount = [hasTraditional, hasAdvanced, hasHustle].filter(Boolean).length;
   
   return {
     hasTraditional,
     hasAdvanced,
-    isMixed: hasTraditional && hasAdvanced,
+    hasHustle,
+    isMixed: activeCount > 1,
     filterTypes: filters.map(f => f.type)
   };
 };
@@ -86,6 +102,12 @@ export const getViewOptions = (apiResponse, filters) => {
     options.push({ value: 'advanced', label: 'Advanced Stats', available: true });
   }
 
+  // Check if hustle, misc & tracking stats are available
+  if (apiResponse?.availableViews?.hustle || apiResponse?.queryMetadata?.hasHustleData || apiResponse?.queryMetadata?.isUnified) {
+    options.push({ value: 'hustle', label: 'Hustle & Tracking', available: true });
+    options.push({ value: 'scoring', label: 'Scoring & Four Factors', available: true });
+  }
+
   // Check if custom view is recommended
   if (apiResponse?.availableViews?.custom || apiResponse?.queryMetadata?.filterAnalysis?.isMixed) {
     const activeColumns = getActiveColumns(filters, apiResponse?.measure);
@@ -114,8 +136,13 @@ export const shouldAutoSwitchView = (lastViewType, recommendedView, filters) => 
     return true;
   }
 
+  // Auto-switch to hustle for hustle-only filters
+  if (filterAnalysis.hasHustle && !filterAnalysis.hasTraditional && !filterAnalysis.hasAdvanced && recommendedView === 'hustle') {
+    return true;
+  }
+
   // Auto-switch to advanced for advanced-only filters
-  if (filterAnalysis.hasAdvanced && !filterAnalysis.hasTraditional && recommendedView === 'advanced') {
+  if (filterAnalysis.hasAdvanced && !filterAnalysis.hasTraditional && !filterAnalysis.hasHustle && recommendedView === 'advanced') {
     return true;
   }
 
@@ -133,6 +160,16 @@ export const getViewDisplayInfo = (viewType, apiResponse, filters) => {
       title: 'Advanced Stats',
       description: 'Advanced analytics and efficiency metrics',
       icon: '🔬'
+    },
+    hustle: {
+      title: 'Hustle & Tracking',
+      description: 'Paint points, deflections, contested shots, touches & speed',
+      icon: '⚡'
+    },
+    scoring: {
+      title: 'Scoring & Four Factors',
+      description: 'Shot profile (%3PT, %Paint, %UAST) & Dean Oliver Four Factors',
+      icon: '🏀'
     },
     custom: {
       title: 'Custom View',

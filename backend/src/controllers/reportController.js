@@ -92,11 +92,17 @@ const generateReport = async (req, res) => {
     let finalViewType = viewType;
     if (isUnified && filterAnalysis.isMixed) {
       finalViewType = 'custom';
+    } else if (isUnified && viewType === 'scoring') {
+      finalViewType = 'scoring';
+    } else if (isUnified && filterAnalysis.hasHustle && !filterAnalysis.hasAdvanced && !filterAnalysis.hasTraditional) {
+      finalViewType = 'hustle';
     } else if (isAdvanced && (!viewType || viewType === 'traditional')) {
       finalViewType = 'advanced';
     } else if (!isAdvanced && viewType === 'advanced') {
       finalViewType = 'traditional';
     }
+
+    const hasHustleData = isUnified && result.rows.some((r) => parseInt(r.hustle_games_available, 10) > 0);
     
     // Enhanced response with metadata
     res.json({
@@ -116,6 +122,7 @@ const generateReport = async (req, res) => {
         activeColumns: activeColumns,
         autoSwitched: finalViewType !== viewType,
         hasAdvancedData: isUnified || isAdvanced,
+        hasHustleData,
         hasTraditionalData: true,
         organizerApplied: normalizedOrganizer.type !== 'all_games',
         queryApproach: 'organizer_first', // New field to indicate the approach
@@ -126,7 +133,9 @@ const generateReport = async (req, res) => {
       availableViews: {
         traditional: true,
         advanced: isUnified || isAdvanced,
-        custom: filterAnalysis.isMixed
+        hustle: isUnified,
+        scoring: isUnified,
+        custom: true
       }
     });
     

@@ -207,18 +207,18 @@ const buildUnifiedQueryWithOrganizer = (measure, organizer, filters, sortConfig,
         p.age,
         COUNT(DISTINCT scoped_games.game_id) as games_played,
         
-        -- Traditional stats (averaged over scoped games)
+        -- Traditional stats (weighted shooting percentages over scoped games)
         ROUND(AVG(pgs.minutes_played), 1) as mins,
         ROUND(AVG(pgs.points), 1) as pts,
         ROUND(AVG(pgs.field_goals_made), 1) as fgm,
         ROUND(AVG(pgs.field_goals_attempted), 1) as fga,
-        ROUND(AVG(pgs.field_goal_percentage * 100), 1) as fg_pct,
+        COALESCE(ROUND(SUM(pgs.field_goals_made) * 100.0 / NULLIF(SUM(pgs.field_goals_attempted), 0), 1), 0) as fg_pct,
         ROUND(AVG(pgs.three_pointers_made), 1) as tpm,
         ROUND(AVG(pgs.three_pointers_attempted), 1) as tpa,
-        ROUND(AVG(pgs.three_point_percentage * 100), 1) as tp_pct,
+        COALESCE(ROUND(SUM(pgs.three_pointers_made) * 100.0 / NULLIF(SUM(pgs.three_pointers_attempted), 0), 1), 0) as tp_pct,
         ROUND(AVG(pgs.free_throws_made), 1) as ftm,
         ROUND(AVG(pgs.free_throws_attempted), 1) as fta,
-        ROUND(AVG(pgs.free_throw_percentage * 100), 1) as ft_pct,
+        COALESCE(ROUND(SUM(pgs.free_throws_made) * 100.0 / NULLIF(SUM(pgs.free_throws_attempted), 0), 1), 0) as ft_pct,
         ROUND(AVG(pgs.offensive_rebounds), 1) as oreb,
         ROUND(AVG(pgs.defensive_rebounds), 1) as dreb,
         ROUND(AVG(pgs.total_rebounds), 1) as reb,
@@ -245,15 +245,55 @@ const buildUnifiedQueryWithOrganizer = (measure, organizer, filters, sortConfig,
         ROUND(AVG(pas.turnover_percentage * 100), 1) as turnover_percentage,
         ROUND(AVG(pas.pie), 3) as pie,
         ROUND(AVG(pas.pace), 1) as pace,
+
+        -- Hustle, Misc & Tracking stats (may be NULL if not yet backfilled)
+        ROUND(AVG(phms.points_paint), 1) as points_paint,
+        ROUND(AVG(phms.points_fast_break), 1) as points_fast_break,
+        ROUND(AVG(phms.points_second_chance), 1) as points_second_chance,
+        ROUND(AVG(phms.points_off_turnovers), 1) as points_off_turnovers,
+        ROUND(AVG(phms.fouls_drawn), 1) as fouls_drawn,
+        ROUND(AVG(phms.contested_shots), 1) as contested_shots,
+        ROUND(AVG(phms.deflections), 1) as deflections,
+        ROUND(AVG(phms.charges_drawn), 2) as charges_drawn,
+        ROUND(AVG(phms.screen_assists), 1) as screen_assists,
+        ROUND(AVG(phms.loose_balls_recovered), 1) as loose_balls_recovered,
+        ROUND(AVG(phms.box_outs), 1) as box_outs,
+        ROUND(AVG(phms.touches), 1) as touches,
+        ROUND(AVG(phms.passes), 1) as passes,
+        ROUND(AVG(phms.distance), 2) as distance,
+        ROUND(AVG(phms.speed), 2) as speed,
+        ROUND(AVG(phms.secondary_assists), 1) as secondary_assists,
+        ROUND(AVG(phms.contested_fg_pct * 100), 1) as contested_fg_pct,
+        ROUND(AVG(phms.defended_at_rim_fg_pct * 100), 1) as defended_at_rim_fg_pct,
+
+        -- Scoring Breakdown & Four Factors
+        ROUND(AVG(phms.pct_fga_3pt * 100), 1) as pct_fga_3pt,
+        ROUND(AVG(phms.pct_pts_midrange * 100), 1) as pct_pts_midrange,
+        ROUND(AVG(phms.pct_pts_3pt * 100), 1) as pct_pts_3pt,
+        ROUND(AVG(phms.pct_pts_paint * 100), 1) as pct_pts_paint,
+        ROUND(AVG(phms.pct_pts_fast_break * 100), 1) as pct_pts_fast_break,
+        ROUND(AVG(phms.pct_pts_ft * 100), 1) as pct_pts_ft,
+        ROUND(AVG(phms.pct_pts_off_tov * 100), 1) as pct_pts_off_tov,
+        ROUND(AVG(phms.pct_ast_fgm * 100), 1) as pct_ast_fgm,
+        ROUND(AVG(phms.pct_uast_fgm * 100), 1) as pct_uast_fgm,
+        ROUND(AVG(phms.pct_ast_3pm * 100), 1) as pct_ast_3pm,
+        ROUND(AVG(phms.pct_uast_2pm * 100), 1) as pct_uast_2pm,
+        ROUND(AVG(phms.fta_rate), 3) as fta_rate,
+        ROUND(AVG(phms.opp_efg_pct * 100), 1) as opp_efg_pct,
+        ROUND(AVG(phms.opp_fta_rate), 3) as opp_fta_rate,
+        ROUND(AVG(phms.opp_tov_pct * 100), 1) as opp_tov_pct,
+        ROUND(AVG(phms.opp_oreb_pct * 100), 1) as opp_oreb_pct,
         
-        -- Metadata
-        COUNT(DISTINCT CASE WHEN pas.game_id IS NOT NULL THEN pas.game_id END) as advanced_games_available
+        -- Metadata (uses non-distinct COUNT backed by UNIQUE(player_id, game_id))
+        COUNT(pas.game_id) as advanced_games_available,
+        COUNT(phms.game_id) as hustle_games_available
         
       FROM players p
       JOIN teams t ON p.team_id = t.id
       JOIN (${organizerSubquery}) scoped_games ON p.id = scoped_games.entity_id
       JOIN player_game_stats pgs ON p.id = pgs.player_id AND pgs.game_id = scoped_games.game_id
       LEFT JOIN player_advanced_stats pas ON p.id = pas.player_id AND pas.game_id = scoped_games.game_id
+      LEFT JOIN player_hustle_misc_stats phms ON p.id = phms.player_id AND phms.game_id = scoped_games.game_id
       GROUP BY p.id, p.name, t.team_code, p.age
       HAVING COUNT(DISTINCT scoped_games.game_id) > 0
     `;
@@ -263,20 +303,20 @@ const buildUnifiedQueryWithOrganizer = (measure, organizer, filters, sortConfig,
         t.team_code as team,
         COUNT(DISTINCT scoped_games.game_id) as games_played,
         
-        -- Traditional stats
+        -- Traditional stats (weighted shooting percentages)
         SUM(CASE WHEN tgs.win = TRUE THEN 1 ELSE 0 END) as wins,
         SUM(CASE WHEN tgs.win = FALSE THEN 1 ELSE 0 END) as losses,
         ROUND(SUM(CASE WHEN tgs.win = TRUE THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) as win_pct,
         ROUND(AVG(tgs.points), 1) as pts,
         ROUND(AVG(tgs.field_goals_made), 1) as fgm,
         ROUND(AVG(tgs.field_goals_attempted), 1) as fga,
-        ROUND(AVG(tgs.field_goal_percentage * 100), 1) as fg_pct,
+        COALESCE(ROUND(SUM(tgs.field_goals_made) * 100.0 / NULLIF(SUM(tgs.field_goals_attempted), 0), 1), 0) as fg_pct,
         ROUND(AVG(tgs.three_pointers_made), 1) as tpm,
         ROUND(AVG(tgs.three_pointers_attempted), 1) as tpa,
-        ROUND(AVG(tgs.three_point_percentage * 100), 1) as tp_pct,
+        COALESCE(ROUND(SUM(tgs.three_pointers_made) * 100.0 / NULLIF(SUM(tgs.three_pointers_attempted), 0), 1), 0) as tp_pct,
         ROUND(AVG(tgs.free_throws_made), 1) as ftm,
         ROUND(AVG(tgs.free_throws_attempted), 1) as fta,
-        ROUND(AVG(tgs.free_throw_percentage * 100), 1) as ft_pct,
+        COALESCE(ROUND(SUM(tgs.free_throws_made) * 100.0 / NULLIF(SUM(tgs.free_throws_attempted), 0), 1), 0) as ft_pct,
         ROUND(AVG(tgs.offensive_rebounds), 1) as oreb,
         ROUND(AVG(tgs.defensive_rebounds), 1) as dreb,
         ROUND(AVG(tgs.total_rebounds), 1) as reb,
@@ -300,14 +340,49 @@ const buildUnifiedQueryWithOrganizer = (measure, organizer, filters, sortConfig,
         ROUND(AVG(tas.turnover_percentage * 100), 1) as turnover_percentage,
         ROUND(AVG(tas.pie), 3) as pie,
         ROUND(AVG(tas.pace), 1) as pace,
+
+        -- Hustle, Misc & Tracking stats
+        ROUND(AVG(thms.points_paint), 1) as points_paint,
+        ROUND(AVG(thms.points_fast_break), 1) as points_fast_break,
+        ROUND(AVG(thms.points_second_chance), 1) as points_second_chance,
+        ROUND(AVG(thms.points_off_turnovers), 1) as points_off_turnovers,
+        ROUND(AVG(thms.opp_points_paint), 1) as opp_points_paint,
+        ROUND(AVG(thms.opp_points_fast_break), 1) as opp_points_fast_break,
+        ROUND(AVG(thms.contested_shots), 1) as contested_shots,
+        ROUND(AVG(thms.deflections), 1) as deflections,
+        ROUND(AVG(thms.screen_assists), 1) as screen_assists,
+        ROUND(AVG(thms.loose_balls_recovered), 1) as loose_balls_recovered,
+        ROUND(AVG(thms.box_outs), 1) as box_outs,
+        ROUND(AVG(thms.touches), 1) as touches,
+        ROUND(AVG(thms.passes), 1) as passes,
+
+        -- Scoring Breakdown & Four Factors
+        ROUND(AVG(thms.pct_fga_3pt * 100), 1) as pct_fga_3pt,
+        ROUND(AVG(thms.pct_pts_midrange * 100), 1) as pct_pts_midrange,
+        ROUND(AVG(thms.pct_pts_3pt * 100), 1) as pct_pts_3pt,
+        ROUND(AVG(thms.pct_pts_paint * 100), 1) as pct_pts_paint,
+        ROUND(AVG(thms.pct_pts_fast_break * 100), 1) as pct_pts_fast_break,
+        ROUND(AVG(thms.pct_pts_ft * 100), 1) as pct_pts_ft,
+        ROUND(AVG(thms.pct_pts_off_tov * 100), 1) as pct_pts_off_tov,
+        ROUND(AVG(thms.pct_ast_fgm * 100), 1) as pct_ast_fgm,
+        ROUND(AVG(thms.pct_uast_fgm * 100), 1) as pct_uast_fgm,
+        ROUND(AVG(thms.pct_ast_3pm * 100), 1) as pct_ast_3pm,
+        ROUND(AVG(thms.pct_uast_2pm * 100), 1) as pct_uast_2pm,
+        ROUND(AVG(thms.fta_rate), 3) as fta_rate,
+        ROUND(AVG(thms.opp_efg_pct * 100), 1) as opp_efg_pct,
+        ROUND(AVG(thms.opp_fta_rate), 3) as opp_fta_rate,
+        ROUND(AVG(thms.opp_tov_pct * 100), 1) as opp_tov_pct,
+        ROUND(AVG(thms.opp_oreb_pct * 100), 1) as opp_oreb_pct,
         
         -- Metadata
-        COUNT(DISTINCT CASE WHEN tas.game_id IS NOT NULL THEN tas.game_id END) as advanced_games_available
+        COUNT(tas.game_id) as advanced_games_available,
+        COUNT(thms.game_id) as hustle_games_available
         
       FROM teams t
       JOIN (${organizerSubquery}) scoped_games ON t.id = scoped_games.entity_id
       JOIN team_game_stats tgs ON t.id = tgs.team_id AND tgs.game_id = scoped_games.game_id
       LEFT JOIN team_advanced_stats tas ON t.id = tas.team_id AND tas.game_id = scoped_games.game_id
+      LEFT JOIN team_hustle_misc_stats thms ON t.id = thms.team_id AND thms.game_id = scoped_games.game_id
       GROUP BY t.id, t.team_code
       HAVING COUNT(DISTINCT scoped_games.game_id) > 0
     `;
@@ -343,8 +418,8 @@ const buildReportQuery = (measure, filters, organizer, sortConfig, limit = 100, 
   console.log(`📊 Filter analysis:`, filterAnalysis);
   console.log(`💡 Recommended view: ${recommendedViewType}`);
   
-  // Use unified query for mixed filters or when explicitly requested
-  if (filterAnalysis.isMixed || viewType === 'unified') {
+  // Use unified query for mixed filters, hustle/tracking/scoring filters, or when explicitly requested
+  if (filterAnalysis.isMixed || filterAnalysis.hasHustle || viewType === 'unified' || viewType === 'hustle' || viewType === 'scoring') {
     console.log('🔄 Using unified query approach with organizer');
     return buildUnifiedReportQuery(measure, filters, normalizedOrganizer, sortConfig, limit);
   }
@@ -426,9 +501,9 @@ const buildUnifiedReportQuery = (measure, filters, organizer, sortConfig, limit 
     }
   }
   
-  // Add ORDER BY
-  const normalizedSort = normalizeSortConfig(sortConfig, measure, true);
-  const orderByClause = buildOrderByClause(normalizedSort, measure, true);
+  // Add ORDER BY (pass isUnified=true so all categories including hustle/misc/tracking are sortable)
+  const normalizedSort = normalizeSortConfig(sortConfig, measure, true, true);
+  const orderByClause = buildOrderByClause(normalizedSort, measure, true, true);
   finalQuery += ` ${orderByClause}`;
   
   // Add LIMIT
@@ -436,11 +511,19 @@ const buildUnifiedReportQuery = (measure, filters, organizer, sortConfig, limit 
     finalQuery += ` LIMIT ${Math.min(limit, 1000)}`;
   }
   
+  const filterAnalysis = analyzeFilterTypes(filters);
+  const recommendedViewType = getRecommendedViewType(filters);
+  const isAdvanced = filterAnalysis.hasAdvanced;
+
   return {
     sql: finalQuery,
     params: filterParams,
     normalizedSort,
-    hasAdvancedFilters: hasAdvancedFilters(filters),
+    isAdvanced,
+    hasAdvancedFilters: isAdvanced,
+    hasHustleFilters: filterAnalysis.hasHustle,
+    filterAnalysis,
+    recommendedViewType,
     isUnified: true,
     organizerDescription: getOrganizerDescription(organizer)
   };

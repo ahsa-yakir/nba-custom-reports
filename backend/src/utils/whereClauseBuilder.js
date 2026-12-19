@@ -53,7 +53,44 @@ const getAggregatedColumnName = (filterType, measure) => {
     'Rebound %': 'AVG(pas.rebound_percentage)',
     'Turnover %': 'AVG(pas.turnover_percentage)',
     'PIE': 'AVG(pas.pie)',
-    'Pace': 'AVG(pas.pace)'
+    'Pace': 'AVG(pas.pace)',
+
+    // Hustle, Misc & Tracking stats
+    'Paint PTS': 'AVG(phms.points_paint)',
+    'Fast Break PTS': 'AVG(phms.points_fast_break)',
+    'Second Chance PTS': 'AVG(phms.points_second_chance)',
+    'PTS Off TOV': 'AVG(phms.points_off_turnovers)',
+    'Fouls Drawn': 'AVG(phms.fouls_drawn)',
+    'Contested Shots': 'AVG(phms.contested_shots)',
+    'Deflections': 'AVG(phms.deflections)',
+    'Charges Drawn': 'AVG(phms.charges_drawn)',
+    'Screen Assists': 'AVG(phms.screen_assists)',
+    'Loose Balls': 'AVG(phms.loose_balls_recovered)',
+    'Box Outs': 'AVG(phms.box_outs)',
+    'Touches': 'AVG(phms.touches)',
+    'Passes': 'AVG(phms.passes)',
+    'Distance': 'AVG(phms.distance)',
+    'Speed': 'AVG(phms.speed)',
+    'Secondary AST': 'AVG(phms.secondary_assists)',
+    'Contested FG%': 'AVG(phms.contested_fg_pct)',
+    'Rim DFG%': 'AVG(phms.defended_at_rim_fg_pct)',
+    // Scoring Breakdown & Four Factors
+    '%FGA 3PT': 'AVG(phms.pct_fga_3pt)',
+    '%PTS Midrange': 'AVG(phms.pct_pts_midrange)',
+    '%PTS 3PT': 'AVG(phms.pct_pts_3pt)',
+    '%PTS Paint': 'AVG(phms.pct_pts_paint)',
+    '%PTS Fast Break': 'AVG(phms.pct_pts_fast_break)',
+    '%PTS FT': 'AVG(phms.pct_pts_ft)',
+    '%PTS Off TOV': 'AVG(phms.pct_pts_off_tov)',
+    '%AST FGM': 'AVG(phms.pct_ast_fgm)',
+    '%UAST FGM': 'AVG(phms.pct_uast_fgm)',
+    '%AST 3PM': 'AVG(phms.pct_ast_3pm)',
+    '%UAST 2PM': 'AVG(phms.pct_uast_2pm)',
+    'FTA Rate': 'AVG(phms.fta_rate)',
+    'Opp eFG%': 'AVG(phms.opp_efg_pct)',
+    'Opp FTA Rate': 'AVG(phms.opp_fta_rate)',
+    'Opp TOV%': 'AVG(phms.opp_tov_pct)',
+    'Opp OREB%': 'AVG(phms.opp_oreb_pct)'
   };
 
   // Team aggregated column mappings
@@ -98,7 +135,39 @@ const getAggregatedColumnName = (filterType, measure) => {
     'Rebound %': 'AVG(tas.rebound_percentage)',
     'Turnover %': 'AVG(tas.turnover_percentage)',
     'PIE': 'AVG(tas.pie)',
-    'Pace': 'AVG(tas.pace)'
+    'Pace': 'AVG(tas.pace)',
+
+    // Hustle, Misc & Tracking stats
+    'Paint PTS': 'AVG(thms.points_paint)',
+    'Fast Break PTS': 'AVG(thms.points_fast_break)',
+    'Second Chance PTS': 'AVG(thms.points_second_chance)',
+    'PTS Off TOV': 'AVG(thms.points_off_turnovers)',
+    'Opp Paint PTS': 'AVG(thms.opp_points_paint)',
+    'Opp Fast Break PTS': 'AVG(thms.opp_points_fast_break)',
+    'Contested Shots': 'AVG(thms.contested_shots)',
+    'Deflections': 'AVG(thms.deflections)',
+    'Screen Assists': 'AVG(thms.screen_assists)',
+    'Loose Balls': 'AVG(thms.loose_balls_recovered)',
+    'Box Outs': 'AVG(thms.box_outs)',
+    'Touches': 'AVG(thms.touches)',
+    'Passes': 'AVG(thms.passes)',
+    // Scoring Breakdown & Four Factors
+    '%FGA 3PT': 'AVG(thms.pct_fga_3pt)',
+    '%PTS Midrange': 'AVG(thms.pct_pts_midrange)',
+    '%PTS 3PT': 'AVG(thms.pct_pts_3pt)',
+    '%PTS Paint': 'AVG(thms.pct_pts_paint)',
+    '%PTS Fast Break': 'AVG(thms.pct_pts_fast_break)',
+    '%PTS FT': 'AVG(thms.pct_pts_ft)',
+    '%PTS Off TOV': 'AVG(thms.pct_pts_off_tov)',
+    '%AST FGM': 'AVG(thms.pct_ast_fgm)',
+    '%UAST FGM': 'AVG(thms.pct_uast_fgm)',
+    '%AST 3PM': 'AVG(thms.pct_ast_3pm)',
+    '%UAST 2PM': 'AVG(thms.pct_uast_2pm)',
+    'FTA Rate': 'AVG(thms.fta_rate)',
+    'Opp eFG%': 'AVG(thms.opp_efg_pct)',
+    'Opp FTA Rate': 'AVG(thms.opp_fta_rate)',
+    'Opp TOV%': 'AVG(thms.opp_tov_pct)',
+    'Opp OREB%': 'AVG(thms.opp_oreb_pct)'
   };
 
   const columns = measure === 'Players' ? playerAggregatedColumns : teamAggregatedColumns;

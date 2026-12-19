@@ -112,8 +112,10 @@ const verifyTablesCreated = async () => {
     'games',
     'player_game_stats',
     'player_advanced_stats',
+    'player_hustle_misc_stats',
     'team_game_stats',
     'team_advanced_stats',
+    'team_hustle_misc_stats',
     // Career statistics tables
     'player_season_totals_regular',
     'player_career_totals_regular',
@@ -230,8 +232,10 @@ const verifyIndexesCreated = async () => {
       'games': 6,
       'player_game_stats': 10,
       'player_advanced_stats': 10,
+      'player_hustle_misc_stats': 3,
       'team_game_stats': 8,
       'team_advanced_stats': 8,
+      'team_hustle_misc_stats': 3,
       // Career statistics tables
       'player_season_totals_regular': 5,
       'player_career_totals_regular': 3,
@@ -481,8 +485,10 @@ const testSampleQueries = async () => {
     await query('SELECT COUNT(*) FROM games');
     await query('SELECT COUNT(*) FROM player_game_stats');
     await query('SELECT COUNT(*) FROM player_advanced_stats');
+    await query('SELECT COUNT(*) FROM player_hustle_misc_stats');
     await query('SELECT COUNT(*) FROM team_game_stats');
     await query('SELECT COUNT(*) FROM team_advanced_stats');
+    await query('SELECT COUNT(*) FROM team_hustle_misc_stats');
     
     // Test career statistics tables
     await query('SELECT COUNT(*) FROM player_season_totals_regular');
@@ -592,6 +598,8 @@ const setupDatabase = async (force = false) => {
     await runMigration('004_create_auth_tables.sql');
     await runMigration('005_add_organizer_column.sql');
     await runMigration('006_update_organizer_validation.sql');
+    await runMigration('007_create_hustle_misc_tables.sql');
+    await runMigration('008_add_scoring_four_factors.sql');
     
     // Comprehensive verification
     console.log('🔍 Running comprehensive verification...');
@@ -605,7 +613,7 @@ const setupDatabase = async (force = false) => {
     
     console.log('🎉 Database setup completed successfully!');
     console.log('📊 Schema includes:');
-    console.log('   - 18 tables (7 NBA core + 6 career statistics + 5 authentication)');
+    console.log('   - 20 tables (9 NBA core + 6 career statistics + 5 authentication)');
     console.log('   - 9 views (4 NBA + 2 career statistics + 3 authentication)');
     console.log('   - Comprehensive indexes for performance');
     console.log('   - Foreign key constraints for data integrity');
@@ -685,8 +693,10 @@ const cleanDatabase = async () => {
       'player_season_totals_playoffs',
       'player_season_totals_regular',
       // NBA core tables
+      'player_hustle_misc_stats',
       'player_advanced_stats',
       'player_game_stats',
+      'team_hustle_misc_stats',
       'team_advanced_stats',
       'team_game_stats', 
       'games',
@@ -795,7 +805,7 @@ const getDatabaseStatus = async () => {
     };
     
     console.log('Database Status:');
-    console.log(`   Tables: ${status.tables} (expected 18 with career stats and auth)`);
+    console.log(`   Tables: ${status.tables} (expected 20 with hustle/misc, career stats, and auth)`);
     console.log(`   Views: ${status.views} (expected 9 with career stats and auth)`);
     console.log(`   Indexes: ${status.indexes}`);
     console.log(`   Foreign Keys: ${status.foreignKeys} (expected 32 with career stats and auth)`);

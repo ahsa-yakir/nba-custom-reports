@@ -46,25 +46,68 @@ export const formatApiResults = (results, apiResponse) => {
     };
 
     // Advanced stats (may be null/undefined for non-unified queries)
-    baseData.offensive_rating = item.offensive_rating !== null ? parseFloat(item.offensive_rating) : null;
-    baseData.defensive_rating = item.defensive_rating !== null ? parseFloat(item.defensive_rating) : null;
-    baseData.net_rating = item.net_rating !== null ? parseFloat(item.net_rating) : null;
-    baseData.usage_percentage = item.usage_percentage !== null ? parseFloat(item.usage_percentage) : null;
-    baseData.true_shooting_percentage = item.true_shooting_percentage !== null ? parseFloat(item.true_shooting_percentage) : null;
-    baseData.effective_field_goal_percentage = item.effective_field_goal_percentage !== null ? parseFloat(item.effective_field_goal_percentage) : null;
-    baseData.assist_percentage = item.assist_percentage !== null ? parseFloat(item.assist_percentage) : null;
-    baseData.assist_turnover_ratio = item.assist_turnover_ratio !== null ? parseFloat(item.assist_turnover_ratio) : null;
-    baseData.assist_ratio = item.assist_ratio !== null ? parseFloat(item.assist_ratio) : null;
-    baseData.offensive_rebound_percentage = item.offensive_rebound_percentage !== null ? parseFloat(item.offensive_rebound_percentage) : null;
-    baseData.defensive_rebound_percentage = item.defensive_rebound_percentage !== null ? parseFloat(item.defensive_rebound_percentage) : null;
-    baseData.rebound_percentage = item.rebound_percentage !== null ? parseFloat(item.rebound_percentage) : null;
-    baseData.turnover_percentage = item.turnover_percentage !== null ? parseFloat(item.turnover_percentage) : null;
-    baseData.pie = item.pie !== null ? parseFloat(item.pie) : null;
-    baseData.pace = item.pace !== null ? parseFloat(item.pace) : null;
+    const numOrNull = (val) => (val !== null && val !== undefined ? parseFloat(val) : null);
+    baseData.offensive_rating = numOrNull(item.offensive_rating);
+    baseData.defensive_rating = numOrNull(item.defensive_rating);
+    baseData.net_rating = numOrNull(item.net_rating);
+    baseData.usage_percentage = numOrNull(item.usage_percentage);
+    baseData.true_shooting_percentage = numOrNull(item.true_shooting_percentage);
+    baseData.effective_field_goal_percentage = numOrNull(item.effective_field_goal_percentage);
+    baseData.assist_percentage = numOrNull(item.assist_percentage);
+    baseData.assist_turnover_ratio = numOrNull(item.assist_turnover_ratio);
+    baseData.assist_ratio = numOrNull(item.assist_ratio);
+    baseData.offensive_rebound_percentage = numOrNull(item.offensive_rebound_percentage);
+    baseData.defensive_rebound_percentage = numOrNull(item.defensive_rebound_percentage);
+    baseData.rebound_percentage = numOrNull(item.rebound_percentage);
+    baseData.turnover_percentage = numOrNull(item.turnover_percentage);
+    baseData.pie = numOrNull(item.pie);
+    baseData.pace = numOrNull(item.pace);
+
+    // Hustle, Misc & Tracking stats
+    baseData.points_paint = numOrNull(item.points_paint);
+    baseData.points_fast_break = numOrNull(item.points_fast_break);
+    baseData.points_second_chance = numOrNull(item.points_second_chance);
+    baseData.points_off_turnovers = numOrNull(item.points_off_turnovers);
+    baseData.opp_points_paint = numOrNull(item.opp_points_paint);
+    baseData.opp_points_fast_break = numOrNull(item.opp_points_fast_break);
+    baseData.fouls_drawn = numOrNull(item.fouls_drawn);
+    baseData.contested_shots = numOrNull(item.contested_shots);
+    baseData.deflections = numOrNull(item.deflections);
+    baseData.charges_drawn = numOrNull(item.charges_drawn);
+    baseData.screen_assists = numOrNull(item.screen_assists);
+    baseData.loose_balls_recovered = numOrNull(item.loose_balls_recovered);
+    baseData.box_outs = numOrNull(item.box_outs);
+    baseData.touches = numOrNull(item.touches);
+    baseData.passes = numOrNull(item.passes);
+    baseData.distance = numOrNull(item.distance);
+    baseData.speed = numOrNull(item.speed);
+    baseData.secondary_assists = numOrNull(item.secondary_assists);
+    baseData.contested_fg_pct = numOrNull(item.contested_fg_pct);
+    baseData.defended_at_rim_fg_pct = numOrNull(item.defended_at_rim_fg_pct);
+
+    // Scoring Breakdown & Four Factors
+    baseData.pct_fga_3pt = numOrNull(item.pct_fga_3pt);
+    baseData.pct_pts_midrange = numOrNull(item.pct_pts_midrange);
+    baseData.pct_pts_3pt = numOrNull(item.pct_pts_3pt);
+    baseData.pct_pts_paint = numOrNull(item.pct_pts_paint);
+    baseData.pct_pts_fast_break = numOrNull(item.pct_pts_fast_break);
+    baseData.pct_pts_ft = numOrNull(item.pct_pts_ft);
+    baseData.pct_pts_off_tov = numOrNull(item.pct_pts_off_tov);
+    baseData.pct_ast_fgm = numOrNull(item.pct_ast_fgm);
+    baseData.pct_uast_fgm = numOrNull(item.pct_uast_fgm);
+    baseData.pct_ast_3pm = numOrNull(item.pct_ast_3pm);
+    baseData.pct_uast_2pm = numOrNull(item.pct_uast_2pm);
+    baseData.fta_rate = numOrNull(item.fta_rate);
+    baseData.opp_efg_pct = numOrNull(item.opp_efg_pct);
+    baseData.opp_fta_rate = numOrNull(item.opp_fta_rate);
+    baseData.opp_tov_pct = numOrNull(item.opp_tov_pct);
+    baseData.opp_oreb_pct = numOrNull(item.opp_oreb_pct);
 
     // Metadata for unified queries
     baseData._advanced_games_available = parseInt(item.advanced_games_available) || 0;
+    baseData._hustle_games_available = parseInt(item.hustle_games_available) || 0;
     baseData._has_advanced_data = baseData._advanced_games_available > 0;
+    baseData._has_hustle_data = baseData._hustle_games_available > 0;
 
     return baseData;
   });

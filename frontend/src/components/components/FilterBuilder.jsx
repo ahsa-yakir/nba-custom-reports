@@ -161,9 +161,17 @@ const FilterBuilder = ({
             className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white"
           >
             <option value="">Select Type</option>
-            {filterOptions.map(option => (
-              <option key={option.type} value={option.type}>{option.type}</option>
-            ))}
+            {['Traditional', 'Advanced', 'Hustle & Tracking', 'Scoring & Four Factors'].map((group) => {
+              const groupOptions = filterOptions.filter((opt) => (opt.category || 'Traditional') === group);
+              if (groupOptions.length === 0) return null;
+              return (
+                <optgroup key={group} label={group}>
+                  {groupOptions.map((option) => (
+                    <option key={option.type} value={option.type}>{option.type}</option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </select>
         </div>
 

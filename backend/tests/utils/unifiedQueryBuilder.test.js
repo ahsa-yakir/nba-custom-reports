@@ -32,7 +32,8 @@ jest.mock('../../src/utils/metadata', () => ({
     'Team': { category: 'identity' },
     'Offensive Rating': { category: 'advanced' },
     'Usage %': { category: 'advanced' },
-    'True Shooting %': { category: 'advanced' }
+    'True Shooting %': { category: 'advanced' },
+    'Deflections': { category: 'hustle' }
   },
   TEAM_COLUMNS: {
     'Points': { category: 'traditional' },
@@ -305,6 +306,7 @@ describe('unifiedQueryBuilder', () => {
       expect(result).toEqual({
         hasTraditional: true,
         hasAdvanced: false,
+        hasHustle: false,
         hasIdentity: false,
         isMixed: false,
         filterTypes: ['PTS', 'REB', 'AST']
@@ -322,6 +324,7 @@ describe('unifiedQueryBuilder', () => {
       expect(result).toEqual({
         hasTraditional: false,
         hasAdvanced: true,
+        hasHustle: false,
         hasIdentity: false,
         isMixed: false,
         filterTypes: ['Offensive Rating', 'Usage %']
@@ -340,6 +343,7 @@ describe('unifiedQueryBuilder', () => {
       expect(result).toEqual({
         hasTraditional: true,
         hasAdvanced: true,
+        hasHustle: false,
         hasIdentity: true,
         isMixed: true,
         filterTypes: ['PTS', 'Offensive Rating', 'Team']
@@ -352,9 +356,27 @@ describe('unifiedQueryBuilder', () => {
       expect(result).toEqual({
         hasTraditional: false,
         hasAdvanced: false,
+        hasHustle: false,
         hasIdentity: false,
         isMixed: false,
         filterTypes: []
+      });
+    });
+
+    test('should analyze hustle + traditional + advanced combined filters', () => {
+      const filters = [
+        { type: 'PTS' },
+        { type: 'True Shooting %' },
+        { type: 'Deflections' }
+      ];
+      const result = analyzeFilterTypes(filters);
+      expect(result).toEqual({
+        hasTraditional: true,
+        hasAdvanced: true,
+        hasHustle: true,
+        hasIdentity: false,
+        isMixed: true,
+        filterTypes: ['PTS', 'True Shooting %', 'Deflections']
       });
     });
   });

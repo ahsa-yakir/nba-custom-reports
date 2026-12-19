@@ -296,6 +296,248 @@ const PLAYER_COLUMNS = {
     select: 'ROUND(AVG(pas.pace), 1) as pace',
     type: 'numeric',
     category: 'advanced'
+  },
+
+  // Hustle, Misc & Tracking stats (player_hustle_misc_stats)
+  'Paint PTS': {
+    where: 'phms.points_paint',
+    sort: 'points_paint',
+    select: 'ROUND(AVG(phms.points_paint), 1) as points_paint',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Fast Break PTS': {
+    where: 'phms.points_fast_break',
+    sort: 'points_fast_break',
+    select: 'ROUND(AVG(phms.points_fast_break), 1) as points_fast_break',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Second Chance PTS': {
+    where: 'phms.points_second_chance',
+    sort: 'points_second_chance',
+    select: 'ROUND(AVG(phms.points_second_chance), 1) as points_second_chance',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'PTS Off TOV': {
+    where: 'phms.points_off_turnovers',
+    sort: 'points_off_turnovers',
+    select: 'ROUND(AVG(phms.points_off_turnovers), 1) as points_off_turnovers',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Fouls Drawn': {
+    where: 'phms.fouls_drawn',
+    sort: 'fouls_drawn',
+    select: 'ROUND(AVG(phms.fouls_drawn), 1) as fouls_drawn',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Contested Shots': {
+    where: 'phms.contested_shots',
+    sort: 'contested_shots',
+    select: 'ROUND(AVG(phms.contested_shots), 1) as contested_shots',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Deflections': {
+    where: 'phms.deflections',
+    sort: 'deflections',
+    select: 'ROUND(AVG(phms.deflections), 1) as deflections',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Charges Drawn': {
+    where: 'phms.charges_drawn',
+    sort: 'charges_drawn',
+    select: 'ROUND(AVG(phms.charges_drawn), 2) as charges_drawn',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Screen Assists': {
+    where: 'phms.screen_assists',
+    sort: 'screen_assists',
+    select: 'ROUND(AVG(phms.screen_assists), 1) as screen_assists',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Loose Balls': {
+    where: 'phms.loose_balls_recovered',
+    sort: 'loose_balls_recovered',
+    select: 'ROUND(AVG(phms.loose_balls_recovered), 1) as loose_balls_recovered',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Box Outs': {
+    where: 'phms.box_outs',
+    sort: 'box_outs',
+    select: 'ROUND(AVG(phms.box_outs), 1) as box_outs',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Touches': {
+    where: 'phms.touches',
+    sort: 'touches',
+    select: 'ROUND(AVG(phms.touches), 1) as touches',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Passes': {
+    where: 'phms.passes',
+    sort: 'passes',
+    select: 'ROUND(AVG(phms.passes), 1) as passes',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Distance': {
+    where: 'phms.distance',
+    sort: 'distance',
+    select: 'ROUND(AVG(phms.distance), 2) as distance',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Speed': {
+    where: 'phms.speed',
+    sort: 'speed',
+    select: 'ROUND(AVG(phms.speed), 2) as speed',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Secondary AST': {
+    where: 'phms.secondary_assists',
+    sort: 'secondary_assists',
+    select: 'ROUND(AVG(phms.secondary_assists), 1) as secondary_assists',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Contested FG%': {
+    where: 'phms.contested_fg_pct',
+    sort: 'contested_fg_pct',
+    select: 'ROUND(AVG(phms.contested_fg_pct * 100), 1) as contested_fg_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'Rim DFG%': {
+    where: 'phms.defended_at_rim_fg_pct',
+    sort: 'defended_at_rim_fg_pct',
+    select: 'ROUND(AVG(phms.defended_at_rim_fg_pct * 100), 1) as defended_at_rim_fg_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+
+  // Scoring Breakdown & Four Factors (stored in player_hustle_misc_stats)
+  '%FGA 3PT': {
+    where: 'phms.pct_fga_3pt',
+    sort: 'pct_fga_3pt',
+    select: 'ROUND(AVG(phms.pct_fga_3pt * 100), 1) as pct_fga_3pt',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Midrange': {
+    where: 'phms.pct_pts_midrange',
+    sort: 'pct_pts_midrange',
+    select: 'ROUND(AVG(phms.pct_pts_midrange * 100), 1) as pct_pts_midrange',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS 3PT': {
+    where: 'phms.pct_pts_3pt',
+    sort: 'pct_pts_3pt',
+    select: 'ROUND(AVG(phms.pct_pts_3pt * 100), 1) as pct_pts_3pt',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Paint': {
+    where: 'phms.pct_pts_paint',
+    sort: 'pct_pts_paint',
+    select: 'ROUND(AVG(phms.pct_pts_paint * 100), 1) as pct_pts_paint',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Fast Break': {
+    where: 'phms.pct_pts_fast_break',
+    sort: 'pct_pts_fast_break',
+    select: 'ROUND(AVG(phms.pct_pts_fast_break * 100), 1) as pct_pts_fast_break',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS FT': {
+    where: 'phms.pct_pts_ft',
+    sort: 'pct_pts_ft',
+    select: 'ROUND(AVG(phms.pct_pts_ft * 100), 1) as pct_pts_ft',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Off TOV': {
+    where: 'phms.pct_pts_off_tov',
+    sort: 'pct_pts_off_tov',
+    select: 'ROUND(AVG(phms.pct_pts_off_tov * 100), 1) as pct_pts_off_tov',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%AST FGM': {
+    where: 'phms.pct_ast_fgm',
+    sort: 'pct_ast_fgm',
+    select: 'ROUND(AVG(phms.pct_ast_fgm * 100), 1) as pct_ast_fgm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%UAST FGM': {
+    where: 'phms.pct_uast_fgm',
+    sort: 'pct_uast_fgm',
+    select: 'ROUND(AVG(phms.pct_uast_fgm * 100), 1) as pct_uast_fgm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%AST 3PM': {
+    where: 'phms.pct_ast_3pm',
+    sort: 'pct_ast_3pm',
+    select: 'ROUND(AVG(phms.pct_ast_3pm * 100), 1) as pct_ast_3pm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%UAST 2PM': {
+    where: 'phms.pct_uast_2pm',
+    sort: 'pct_uast_2pm',
+    select: 'ROUND(AVG(phms.pct_uast_2pm * 100), 1) as pct_uast_2pm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'FTA Rate': {
+    where: 'phms.fta_rate',
+    sort: 'fta_rate',
+    select: 'ROUND(AVG(phms.fta_rate), 3) as fta_rate',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp eFG%': {
+    where: 'phms.opp_efg_pct',
+    sort: 'opp_efg_pct',
+    select: 'ROUND(AVG(phms.opp_efg_pct * 100), 1) as opp_efg_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'Opp FTA Rate': {
+    where: 'phms.opp_fta_rate',
+    sort: 'opp_fta_rate',
+    select: 'ROUND(AVG(phms.opp_fta_rate), 3) as opp_fta_rate',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp TOV%': {
+    where: 'phms.opp_tov_pct',
+    sort: 'opp_tov_pct',
+    select: 'ROUND(AVG(phms.opp_tov_pct * 100), 1) as opp_tov_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'Opp OREB%': {
+    where: 'phms.opp_oreb_pct',
+    sort: 'opp_oreb_pct',
+    select: 'ROUND(AVG(phms.opp_oreb_pct * 100), 1) as opp_oreb_pct',
+    type: 'percentage',
+    category: 'hustle'
   }
 };
 
@@ -557,6 +799,213 @@ const TEAM_COLUMNS = {
     select: 'ROUND(AVG(tas.pace), 1) as pace',
     type: 'numeric',
     category: 'advanced'
+  },
+
+  // Hustle, Misc & Tracking stats (team_hustle_misc_stats)
+  'Paint PTS': {
+    where: 'thms.points_paint',
+    sort: 'points_paint',
+    select: 'ROUND(AVG(thms.points_paint), 1) as points_paint',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Fast Break PTS': {
+    where: 'thms.points_fast_break',
+    sort: 'points_fast_break',
+    select: 'ROUND(AVG(thms.points_fast_break), 1) as points_fast_break',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Second Chance PTS': {
+    where: 'thms.points_second_chance',
+    sort: 'points_second_chance',
+    select: 'ROUND(AVG(thms.points_second_chance), 1) as points_second_chance',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'PTS Off TOV': {
+    where: 'thms.points_off_turnovers',
+    sort: 'points_off_turnovers',
+    select: 'ROUND(AVG(thms.points_off_turnovers), 1) as points_off_turnovers',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp Paint PTS': {
+    where: 'thms.opp_points_paint',
+    sort: 'opp_points_paint',
+    select: 'ROUND(AVG(thms.opp_points_paint), 1) as opp_points_paint',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp Fast Break PTS': {
+    where: 'thms.opp_points_fast_break',
+    sort: 'opp_points_fast_break',
+    select: 'ROUND(AVG(thms.opp_points_fast_break), 1) as opp_points_fast_break',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Contested Shots': {
+    where: 'thms.contested_shots',
+    sort: 'contested_shots',
+    select: 'ROUND(AVG(thms.contested_shots), 1) as contested_shots',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Deflections': {
+    where: 'thms.deflections',
+    sort: 'deflections',
+    select: 'ROUND(AVG(thms.deflections), 1) as deflections',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Screen Assists': {
+    where: 'thms.screen_assists',
+    sort: 'screen_assists',
+    select: 'ROUND(AVG(thms.screen_assists), 1) as screen_assists',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Loose Balls': {
+    where: 'thms.loose_balls_recovered',
+    sort: 'loose_balls_recovered',
+    select: 'ROUND(AVG(thms.loose_balls_recovered), 1) as loose_balls_recovered',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Box Outs': {
+    where: 'thms.box_outs',
+    sort: 'box_outs',
+    select: 'ROUND(AVG(thms.box_outs), 1) as box_outs',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Touches': {
+    where: 'thms.touches',
+    sort: 'touches',
+    select: 'ROUND(AVG(thms.touches), 1) as touches',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Passes': {
+    where: 'thms.passes',
+    sort: 'passes',
+    select: 'ROUND(AVG(thms.passes), 1) as passes',
+    type: 'numeric',
+    category: 'hustle'
+  },
+
+  // Scoring Breakdown & Four Factors (stored in team_hustle_misc_stats)
+  '%FGA 3PT': {
+    where: 'thms.pct_fga_3pt',
+    sort: 'pct_fga_3pt',
+    select: 'ROUND(AVG(thms.pct_fga_3pt * 100), 1) as pct_fga_3pt',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Midrange': {
+    where: 'thms.pct_pts_midrange',
+    sort: 'pct_pts_midrange',
+    select: 'ROUND(AVG(thms.pct_pts_midrange * 100), 1) as pct_pts_midrange',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS 3PT': {
+    where: 'thms.pct_pts_3pt',
+    sort: 'pct_pts_3pt',
+    select: 'ROUND(AVG(thms.pct_pts_3pt * 100), 1) as pct_pts_3pt',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Paint': {
+    where: 'thms.pct_pts_paint',
+    sort: 'pct_pts_paint',
+    select: 'ROUND(AVG(thms.pct_pts_paint * 100), 1) as pct_pts_paint',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Fast Break': {
+    where: 'thms.pct_pts_fast_break',
+    sort: 'pct_pts_fast_break',
+    select: 'ROUND(AVG(thms.pct_pts_fast_break * 100), 1) as pct_pts_fast_break',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS FT': {
+    where: 'thms.pct_pts_ft',
+    sort: 'pct_pts_ft',
+    select: 'ROUND(AVG(thms.pct_pts_ft * 100), 1) as pct_pts_ft',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%PTS Off TOV': {
+    where: 'thms.pct_pts_off_tov',
+    sort: 'pct_pts_off_tov',
+    select: 'ROUND(AVG(thms.pct_pts_off_tov * 100), 1) as pct_pts_off_tov',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%AST FGM': {
+    where: 'thms.pct_ast_fgm',
+    sort: 'pct_ast_fgm',
+    select: 'ROUND(AVG(thms.pct_ast_fgm * 100), 1) as pct_ast_fgm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%UAST FGM': {
+    where: 'thms.pct_uast_fgm',
+    sort: 'pct_uast_fgm',
+    select: 'ROUND(AVG(thms.pct_uast_fgm * 100), 1) as pct_uast_fgm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%AST 3PM': {
+    where: 'thms.pct_ast_3pm',
+    sort: 'pct_ast_3pm',
+    select: 'ROUND(AVG(thms.pct_ast_3pm * 100), 1) as pct_ast_3pm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  '%UAST 2PM': {
+    where: 'thms.pct_uast_2pm',
+    sort: 'pct_uast_2pm',
+    select: 'ROUND(AVG(thms.pct_uast_2pm * 100), 1) as pct_uast_2pm',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'FTA Rate': {
+    where: 'thms.fta_rate',
+    sort: 'fta_rate',
+    select: 'ROUND(AVG(thms.fta_rate), 3) as fta_rate',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp eFG%': {
+    where: 'thms.opp_efg_pct',
+    sort: 'opp_efg_pct',
+    select: 'ROUND(AVG(thms.opp_efg_pct * 100), 1) as opp_efg_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'Opp FTA Rate': {
+    where: 'thms.opp_fta_rate',
+    sort: 'opp_fta_rate',
+    select: 'ROUND(AVG(thms.opp_fta_rate), 3) as opp_fta_rate',
+    type: 'numeric',
+    category: 'hustle'
+  },
+  'Opp TOV%': {
+    where: 'thms.opp_tov_pct',
+    sort: 'opp_tov_pct',
+    select: 'ROUND(AVG(thms.opp_tov_pct * 100), 1) as opp_tov_pct',
+    type: 'percentage',
+    category: 'hustle'
+  },
+  'Opp OREB%': {
+    where: 'thms.opp_oreb_pct',
+    sort: 'opp_oreb_pct',
+    select: 'ROUND(AVG(thms.opp_oreb_pct * 100), 1) as opp_oreb_pct',
+    type: 'percentage',
+    category: 'hustle'
   }
 };
 
@@ -564,21 +1013,25 @@ const TEAM_COLUMNS = {
 const getPlayerColumnMapping = (isAdvanced = false, isUnified = false) => {
   const traditionalColumns = {};
   const advancedColumns = {};
+  const hustleColumns = {};
   
   Object.keys(PLAYER_COLUMNS).forEach(key => {
     const col = PLAYER_COLUMNS[key];
-    if (col.where) { // Only include filterable columns
+    if (col.where) {
       if (col.category === 'traditional' || col.category === 'identity') {
         traditionalColumns[key] = col.where;
       }
       if (col.category === 'advanced') {
         advancedColumns[key] = col.where;
       }
+      if (col.category === 'hustle') {
+        hustleColumns[key] = col.where;
+      }
     }
   });
   
   if (isUnified) {
-    return { ...traditionalColumns, ...advancedColumns };
+    return { ...traditionalColumns, ...advancedColumns, ...hustleColumns };
   }
   
   return isAdvanced ? { ...traditionalColumns, ...advancedColumns } : traditionalColumns;
@@ -587,21 +1040,25 @@ const getPlayerColumnMapping = (isAdvanced = false, isUnified = false) => {
 const getTeamColumnMapping = (isAdvanced = false, isUnified = false) => {
   const traditionalColumns = {};
   const advancedColumns = {};
+  const hustleColumns = {};
   
   Object.keys(TEAM_COLUMNS).forEach(key => {
     const col = TEAM_COLUMNS[key];
-    if (col.where) { // Only include filterable columns
+    if (col.where) {
       if (col.category === 'traditional' || col.category === 'identity') {
         traditionalColumns[key] = col.where;
       }
       if (col.category === 'advanced') {
         advancedColumns[key] = col.where;
       }
+      if (col.category === 'hustle') {
+        hustleColumns[key] = col.where;
+      }
     }
   });
   
   if (isUnified) {
-    return { ...traditionalColumns, ...advancedColumns };
+    return { ...traditionalColumns, ...advancedColumns, ...hustleColumns };
   }
   
   return isAdvanced ? { ...traditionalColumns, ...advancedColumns } : traditionalColumns;
@@ -672,6 +1129,15 @@ const getColumnsByCategory = (measure, categories) => {
   return result;
 };
 
+const isHustleColumn = (columnName) => {
+  if (!columnName) return false;
+  const playerCol = PLAYER_COLUMNS[columnName];
+  const teamCol = TEAM_COLUMNS[columnName];
+  return (playerCol && playerCol.category === 'hustle') ||
+         (teamCol && teamCol.category === 'hustle') ||
+         false;
+};
+
 // Export everything to maintain compatibility
 module.exports = {
   PLAYER_COLUMNS,
@@ -684,6 +1150,7 @@ module.exports = {
   getSortColumnMapping,
   isTraditionalColumn,
   isAdvancedColumn,
+  isHustleColumn,
   
   // New helper functions
   getColumnsByCategory

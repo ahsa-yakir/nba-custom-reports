@@ -24,7 +24,7 @@ Requires local PostgreSQL running on port `5432` (e.g., Homebrew `postgresql@14`
 # Install all Node dependencies (root, frontend, backend)
 npm run install:all
 
-# Initialize database schema (runs backend/migrations/001..006 sequentially)
+# Initialize database schema (runs backend/migrations/001..007 sequentially)
 cd backend && npm run setup-db
 
 # Reset & re-initialize schema (001-004 are not idempotent)
@@ -60,7 +60,11 @@ cd data-pipeline
 # 2. Load traditional + advanced game stats chronologically
 ./venv/bin/python nba_pipeline.py load 2026-10-20 to 2026-12-18
 
-# 3. Load career stats (optional, powers PlayerCareerModal)
+# 3. Load hustle, misc, tracking & scoring/four-factors stats
+./venv/bin/python nba_pipeline.py load-hustle 2026-10-20 to 2026-12-18
+./venv/bin/python nba_pipeline.py load-scoring 2026-10-20 to 2026-12-18
+
+# 4. Load career stats (optional, powers PlayerCareerModal)
 ./venv/bin/python nba_pipeline.py load-career-active
 # Or a subset: ./venv/bin/python nba_pipeline.py load-career-all --max-players 50
 ```
@@ -131,13 +135,15 @@ infrastructure/  OUTDATED Terraform configs (scheduled for rebuild; ignore)
 
 ### Database Schema (`backend/migrations/`)
 
-18 tables and 9 views created by 6 sequential SQL migrations:
+20 tables and 9 views created by 8 sequential SQL migrations:
 - `001_create_tables.sql` — 7 core tables: `teams`, `players`, `games` (with `season`, `game_type`, and per-team game numbering), `player_game_stats`, `player_advanced_stats`, `team_game_stats`, `team_advanced_stats` + 4 views.
 - `002_create_indexes.sql` — indexes on core tables (including game-numbering indexes).
 - `003_create_career_stats_tables.sql` — 6 career tables: `player_season_totals_regular/playoffs`, `player_career_totals_regular/playoffs`, `player_season_rankings_regular/playoffs` + 2 views (`player_career_overview`, `player_season_progression`).
 - `004_create_auth_tables.sql` — 5 auth/app tables: `users`, `user_sessions`, `dashboards`, `saved_reports`, `report_shares` + 3 views + seeded dev accounts (`demo_user` and `admin_user`, both password `password123`).
 - `005_add_organizer_column.sql` — adds `organizer JSONB` + validation constraint/functions to `saved_reports`.
 - `006_update_organizer_validation.sql` — adds `last_period` and `date_range` organizers + `get_season_status()`.
+- `007_create_hustle_misc_tables.sql` — 2 tables: `player_hustle_misc_stats` and `team_hustle_misc_stats` combining `BoxScoreMiscV3`, `BoxScoreHustleV2`, and `BoxScorePlayerTrackV3` per game for single-`LEFT JOIN` unified queries.
+- `008_add_scoring_four_factors.sql` — extends `player_hustle_misc_stats` & `team_hustle_misc_stats` in-place with 16 `BoxScoreScoringV3` + `BoxScoreFourFactorsV3` columns (`%FGA 3PT`, `%PTS Paint/Midrange/3PT`, `%UAST FGM`, `FTA Rate`, `Opp eFG%/FTA Rate/TOV%/OREB%`).
 
 ### Data Pipeline (`data-pipeline/`)
 
@@ -145,7 +151,8 @@ infrastructure/  OUTDATED Terraform configs (scheduled for rebuild; ignore)
 - `initialize_teams.py` — loads 30 current NBA teams from `nba_api.stats.static.teams`.
 - `initialize_active_players.py` — fetches rosters via `CommonTeamRoster` for the target season.
 - `extractors/traditionalExtractor.py` — fetches `ScoreboardV2` + `BoxScoreTraditionalV2` -> `games`, `team_game_stats`, `player_game_stats`. Unknown players encountered in boxscores are auto-inserted via `utils/playerUtils.py` (`CommonPlayerInfo`).
-- `extractors/advancedExtractor.py` — fetches `BoxScoreAdvancedV2` for `status = 'completed'` games -> `team_advanced_stats`, `player_advanced_stats`.
+- `extractors/advancedExtractor.py` — fetches `BoxScoreAdvancedV3` for `status = 'completed'` games -> `team_advanced_stats`, `player_advanced_stats`.
+- `extractors/hustleMiscExtractor.py` — fetches `BoxScoreMiscV3` + `BoxScoreHustleV2` + `BoxScorePlayerTrackV3` per completed game -> `team_hustle_misc_stats`, `player_hustle_misc_stats` (idempotent `ON CONFLICT DO UPDATE`).
 - `extractors/careerExtractor.py` — fetches `PlayerCareerStats` -> 6 career tables.
 
 **Pipeline gotchas:**

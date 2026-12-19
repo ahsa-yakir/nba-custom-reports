@@ -308,7 +308,7 @@ describe('filterValidation', () => {
       expect(result.advanced).toContain('Usage %');
       expect(result.advanced).toContain('True Shooting %');
       
-      expect(result.all).toEqual([...result.traditional, ...result.advanced]);
+      expect(result.all).toEqual([...result.traditional, ...result.advanced, ...result.hustle]);
     });
 
     test('should return filter types for Teams', () => {
@@ -326,7 +326,7 @@ describe('filterValidation', () => {
       expect(result.advanced).toContain('Net Rating');
       expect(result.advanced).toContain('Pace');
       
-      expect(result.all).toEqual([...result.traditional, ...result.advanced]);
+      expect(result.all).toEqual([...result.traditional, ...result.advanced, ...result.hustle]);
     });
 
     test('should include player-specific traditional filters', () => {
