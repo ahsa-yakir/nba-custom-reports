@@ -213,22 +213,23 @@ const CustomReportsBuilder = () => {
     }
   };
 
-  // UPDATED: Generate report now includes organizer
-  const generateReport = async () => {
-    if (!reportState.measure || reportState.filters.length === 0) return;
+  // UPDATED: Generate report now includes organizer (accepts optional overrideFilters for immediate auto-refresh)
+  const generateReport = async (overrideFilters) => {
+    const activeFilters = Array.isArray(overrideFilters) ? overrideFilters : reportState.filters;
+    if (!reportState.measure || activeFilters.length === 0) return;
 
     setUiState(prev => ({ ...prev, isLoading: true, apiError: null }));
 
     try {
       console.log('Generating unified report...', { 
         measure: reportState.measure, 
-        filters: reportState.filters,
+        filters: activeFilters,
         organizer: reportState.organizer
       });
 
       const reportConfig = {
         measure: reportState.measure,
-        filters: reportState.filters.map(filter => ({
+        filters: activeFilters.map(filter => ({
           type: filter.type,
           operator: filter.operator,
           value: filter.value,
@@ -257,7 +258,7 @@ const CustomReportsBuilder = () => {
           apiResponse: response,
           lastFetchConfig: {
             measure: reportState.measure,
-            filters: reportState.filters,
+            filters: activeFilters,
             organizer: reportState.organizer // Include organizer in cache config
           },
           isStale: false
@@ -748,7 +749,7 @@ const CustomReportsBuilder = () => {
     setDataCache(prev => ({ ...prev, isStale: true }));
   };
 
-  const handleFiltersChange = (filters) => {
+  const handleFiltersChange = (filters, options = {}) => {
     setReportState(prev => ({ 
       ...prev, 
       filters,
@@ -756,6 +757,15 @@ const CustomReportsBuilder = () => {
     }));
     
     setDataCache(prev => ({ ...prev, isStale: true }));
+
+    if (
+      options.autoGenerate &&
+      reportState.measure &&
+      filters.length > 0 &&
+      uiState.connectionStatus === 'connected'
+    ) {
+      generateReport(filters);
+    }
   };
 
   const canGenerateReport = reportState.measure && 

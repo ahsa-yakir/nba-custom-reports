@@ -1,5 +1,5 @@
 # NBA API and data processing
-nba-api==1.2.1
+nba-api>=1.12.0
 psycopg2-binary==2.9.7
 requests==2.31.0
 

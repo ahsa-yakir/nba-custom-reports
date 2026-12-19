@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Filter, WifiOff } from 'lucide-react';
 import FilterBuilder from './FilterBuilder';
 import ActiveFilters from './ActiveFilters';
 import { getFilterOptions } from '../utils/filterOptions';
+
+const EMPTY_FILTER = { type: '', operator: '', value: '', value2: '', values: [] };
 
 const FilterSection = ({ 
   measure, 
@@ -11,13 +13,38 @@ const FilterSection = ({
   connectionStatus, 
   onFiltersChange 
 }) => {
-  const [newFilter, setNewFilter] = useState({ 
-    type: '', operator: '', value: '', value2: '', values: [] 
-  });
+  const [newFilter, setNewFilter] = useState(EMPTY_FILTER);
+  const [editingFilterIndex, setEditingFilterIndex] = useState(null);
 
-  const addFilter = () => {
+  // Reset form and edit mode if measure changes
+  useEffect(() => {
+    setEditingFilterIndex(null);
+    setNewFilter(EMPTY_FILTER);
+  }, [measure]);
+
+  const saveFilter = () => {
     if (!newFilter.type || !newFilter.operator) return;
-    
+
+    if (editingFilterIndex !== null) {
+      const updatedFilters = filters.map((filter, idx) =>
+        idx === editingFilterIndex
+          ? {
+              ...filter,
+              id: filter.id ?? Date.now(),
+              type: newFilter.type,
+              operator: newFilter.operator,
+              value: newFilter.value,
+              value2: newFilter.value2,
+              values: newFilter.values
+            }
+          : filter
+      );
+      onFiltersChange(updatedFilters, { autoGenerate: true });
+      setEditingFilterIndex(null);
+      setNewFilter(EMPTY_FILTER);
+      return;
+    }
+
     const filter = {
       id: Date.now(),
       type: newFilter.type,
@@ -28,11 +55,32 @@ const FilterSection = ({
     };
     
     onFiltersChange([...filters, filter]);
-    setNewFilter({ type: '', operator: '', value: '', value2: '', values: [] });
+    setNewFilter(EMPTY_FILTER);
   };
 
-  const removeFilter = (filterId) => {
-    onFiltersChange(filters.filter(filter => filter.id !== filterId));
+  const startEditingFilter = (filter, index) => {
+    setEditingFilterIndex(index);
+    setNewFilter({
+      type: filter.type || '',
+      operator: filter.operator || '',
+      value: filter.value !== undefined && filter.value !== null ? String(filter.value) : '',
+      value2: filter.value2 !== undefined && filter.value2 !== null ? String(filter.value2) : '',
+      values: Array.isArray(filter.values) ? [...filter.values] : []
+    });
+  };
+
+  const cancelEditing = () => {
+    setEditingFilterIndex(null);
+    setNewFilter(EMPTY_FILTER);
+  };
+
+  const removeFilter = (index) => {
+    onFiltersChange(filters.filter((_, idx) => idx !== index));
+    if (editingFilterIndex === index) {
+      cancelEditing();
+    } else if (editingFilterIndex !== null && index < editingFilterIndex) {
+      setEditingFilterIndex(editingFilterIndex - 1);
+    }
   };
 
   const filterOptions = getFilterOptions(measure, teams);
@@ -50,12 +98,16 @@ const FilterSection = ({
           newFilter={newFilter}
           setNewFilter={setNewFilter}
           filterOptions={filterOptions}
-          onAddFilter={addFilter}
+          onAddFilter={saveFilter}
+          isEditing={editingFilterIndex !== null}
+          onCancelEdit={cancelEditing}
         />
       )}
 
       <ActiveFilters
         filters={filters}
+        editingFilterIndex={editingFilterIndex}
+        onEditFilter={startEditingFilter}
         onRemoveFilter={removeFilter}
       />
 

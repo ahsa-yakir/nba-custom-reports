@@ -6,9 +6,20 @@ Fetches and loads all active NBA players with detailed info from team rosters in
 
 import psycopg2
 from psycopg2.extras import execute_values
-from typing import Dict, List
+from typing import Dict, List, Optional
+from datetime import date
+import os
 import logging
 import time
+
+def get_default_nba_season() -> str:
+    """Return NBA_SEASON env var or infer current NBA season (e.g. '2026-27')."""
+    env_season = os.getenv('NBA_SEASON')
+    if env_season:
+        return env_season
+    today = date.today()
+    start_year = today.year if today.month >= 10 else today.year - 1
+    return f"{start_year}-{str(start_year + 1)[-2:]}"
 
 # NBA API imports
 try:
@@ -42,9 +53,10 @@ class PlayerInitializer:
         teams_data = nba_teams.get_teams()
         return teams_data
     
-    def fetch_team_roster(self, team_id: str, season: str = '2024-25') -> List[Dict]:
+    def fetch_team_roster(self, team_id: str, season: Optional[str] = None) -> List[Dict]:
         """Fetch roster for a specific team using CommonTeamRoster endpoint"""
-        logger.info(f"  📋 Fetching roster for team {team_id}")
+        season = season or get_default_nba_season()
+        logger.info(f"  📋 Fetching roster for team {team_id} (season {season})")
         
         try:
             # Add delay to avoid rate limiting
@@ -68,9 +80,10 @@ class PlayerInitializer:
             logger.error(f"Error fetching roster for team {team_id}: {e}")
             return []
     
-    def fetch_all_active_players(self, season: str = '2024-25') -> List[Dict]:
+    def fetch_all_active_players(self, season: Optional[str] = None) -> List[Dict]:
         """Fetch all active NBA players from team rosters"""
-        logger.info("👤 Fetching all active NBA players from team rosters...")
+        season = season or get_default_nba_season()
+        logger.info(f"👤 Fetching all active NBA players from team rosters for season {season}...")
         
         all_players = []
         teams = self.get_nba_teams()
@@ -242,9 +255,10 @@ class PlayerInitializer:
             
         logger.info(f"✅ Inserted {len(players_data)} active players with detailed information")
     
-    def initialize_players(self, clear_existing: bool = True, season: str = '2024-25'):
+    def initialize_players(self, clear_existing: bool = True, season: Optional[str] = None):
         """Main method to initialize all active NBA players with detailed info"""
-        logger.info("🚀 Starting NBA active players initialization...")
+        season = season or get_default_nba_season()
+        logger.info(f"🚀 Starting NBA active players initialization for season {season}...")
         
         try:
             if clear_existing:

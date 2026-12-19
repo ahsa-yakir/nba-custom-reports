@@ -175,7 +175,8 @@ class DatabaseManager:
                     game.home_team_id, game.away_team_id,
                     game.home_score, game.away_score,
                     game.home_team_game_number, game.away_team_game_number,
-                    game.home_team_game_type_number, game.away_team_game_type_number
+                    game.home_team_game_type_number, game.away_team_game_type_number,
+                    game.game_type
                 ))
             
             execute_values(
@@ -184,7 +185,8 @@ class DatabaseManager:
                     id, game_date, season, status, home_team_id, away_team_id, 
                     home_score, away_score,
                     home_team_game_number, away_team_game_number,
-                    home_team_game_type_number, away_team_game_type_number
+                    home_team_game_type_number, away_team_game_type_number,
+                    game_type
                 ) VALUES %s ON CONFLICT (id) DO UPDATE SET
                    home_score = EXCLUDED.home_score,
                    away_score = EXCLUDED.away_score,
@@ -193,6 +195,7 @@ class DatabaseManager:
                    away_team_game_number = EXCLUDED.away_team_game_number,
                    home_team_game_type_number = EXCLUDED.home_team_game_type_number,
                    away_team_game_type_number = EXCLUDED.away_team_game_type_number,
+                   game_type = EXCLUDED.game_type,
                    updated_at = CURRENT_TIMESTAMP""",
                 game_data
             )

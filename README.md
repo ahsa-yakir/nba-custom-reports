@@ -54,10 +54,13 @@ docker-compose --profile etl run --rm etl python nba_pipeline.py load-career-act
 
 ```
 ├── data-pipeline/     # Python NBA data extraction and processing
-├── backend/          # Express API with authentication
-├── frontend/         # React dashboard and analytics UI
+├── backend/           # Express API with authentication & SQL migrations
+├── frontend/          # React dashboard and analytics UI
+├── infrastructure/    # Outdated Terraform configs (slated for rebuild)
 └── docker-compose.yml
 ```
+
+> **Note for AI Agents:** See [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) for architecture details, validation commands, and known gotchas.
 
 ## ⚙️ Environment Setup
 

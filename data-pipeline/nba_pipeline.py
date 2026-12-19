@@ -95,22 +95,22 @@ class NBADataPipeline:
         self.team_initializer.initialize_teams(clear_existing=False)
         logger.info("✅ Teams setup completed")
     
-    def setup_players(self, clear_existing: bool = True):
+    def setup_players(self, clear_existing: bool = True, season: str = None):
         """Initialize active NBA players"""
         logger.info("👤 Setting up NBA active players...")
         if clear_existing:
-            self.player_initializer.initialize_players(clear_existing=True)
+            self.player_initializer.initialize_players(clear_existing=True, season=season)
         else:
-            self.player_initializer.initialize_players(clear_existing=False)
+            self.player_initializer.initialize_players(clear_existing=False, season=season)
         logger.info("✅ Players setup completed")
     
-    def setup(self):
+    def setup(self, season: str = None):
         """Initialize both teams and players"""
         logger.info("🚀 Setting up complete NBA database...")
         # Clear all data once, then setup teams and players without additional clearing
         self.clear_all_data()
         self.team_initializer.initialize_teams(clear_existing=False)
-        self.player_initializer.initialize_players(clear_existing=False)
+        self.player_initializer.initialize_players(clear_existing=False, season=season)
         logger.info("🎉 Complete setup finished!")
     
     def load_date(self, target_date: date, load_advanced: bool = True):
@@ -274,6 +274,16 @@ def main():
         sys.exit(1)
     
     command = sys.argv[1]
+    if command in ("--help", "-h", "help"):
+        print_usage()
+        sys.exit(0)
+    
+    # Optional --season YYYY-YY flag for setup / setup-players
+    season_arg = None
+    if "--season" in sys.argv:
+        idx = sys.argv.index("--season")
+        if idx + 1 < len(sys.argv):
+            season_arg = sys.argv[idx + 1]
     
     # Initialize pipeline
     db_config = get_db_config()
@@ -286,7 +296,7 @@ def main():
             
         elif command == "setup":
             # Full setup: teams + players
-            pipeline.setup()
+            pipeline.setup(season=season_arg)
             
         elif command == "setup-teams":
             # Setup teams only
@@ -294,7 +304,7 @@ def main():
             
         elif command == "setup-players":
             # Setup players only
-            pipeline.setup_players()
+            pipeline.setup_players(season=season_arg)
             
         elif command in ["load", "load-basic", "load-advanced"]:
             # Determine what to load

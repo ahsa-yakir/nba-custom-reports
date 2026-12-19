@@ -1,19 +1,28 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 
-const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) => {
+const FilterBuilder = ({
+  newFilter,
+  setNewFilter,
+  filterOptions,
+  onAddFilter,
+  isEditing = false,
+  onCancelEdit
+}) => {
+  const hasValue = (val) => val !== '' && val !== null && val !== undefined;
+
   const isValidFilter = () => {
     if (!newFilter.type || !newFilter.operator) return false;
     
     if (newFilter.operator === 'in') {
-      return newFilter.values.length > 0;
+      return Array.isArray(newFilter.values) && newFilter.values.length > 0;
     }
     
     if (newFilter.operator === 'between') {
-      return newFilter.value && newFilter.value2;
+      return hasValue(newFilter.value) && hasValue(newFilter.value2);
     }
     
-    return newFilter.value;
+    return hasValue(newFilter.value);
   };
 
   const handleValueChange = (field, value) => {
@@ -34,10 +43,20 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
     setNewFilter(prev => ({ 
       ...prev, 
       operator, 
-      value: '', 
-      value2: '', 
-      values: [] 
+      value: operator === 'in' ? '' : prev.value, 
+      value2: operator === 'between' ? prev.value2 : '', 
+      values: operator === 'in' ? prev.values : [] 
     }));
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && isValidFilter()) {
+      e.preventDefault();
+      onAddFilter();
+    } else if (e.key === 'Escape' && isEditing && onCancelEdit) {
+      e.preventDefault();
+      onCancelEdit();
+    }
   };
 
   const getSelectedFilterOption = () => {
@@ -85,6 +104,7 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
             placeholder="Min"
             value={newFilter.value}
             onChange={(e) => handleValueChange('value', e.target.value)}
+            onKeyDown={handleKeyDown}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg"
           />
           <input
@@ -92,6 +112,7 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
             placeholder="Max"
             value={newFilter.value2}
             onChange={(e) => handleValueChange('value2', e.target.value)}
+            onKeyDown={handleKeyDown}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg"
           />
         </div>
@@ -104,6 +125,7 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
         placeholder="Enter value"
         value={newFilter.value}
         onChange={(e) => handleValueChange('value', e.target.value)}
+        onKeyDown={handleKeyDown}
         className="w-full px-3 py-2 border border-gray-300 rounded-lg"
         disabled={!newFilter.operator}
       />
@@ -111,8 +133,24 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
   };
 
   return (
-    <div className="p-4 bg-gray-50 rounded-lg border">
-      <h4 className="text-sm font-medium text-gray-700 mb-3">Add Filter:</h4>
+    <div className={`p-4 rounded-lg border transition-colors ${
+      isEditing ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200'
+    }`}>
+      <div className="flex items-center justify-between mb-3">
+        <h4 className={`text-sm font-medium ${isEditing ? 'text-blue-800' : 'text-gray-700'}`}>
+          {isEditing ? 'Edit Filter:' : 'Add Filter:'}
+        </h4>
+        {isEditing && onCancelEdit && (
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="inline-flex items-center space-x-1 text-xs font-medium text-blue-700 hover:text-blue-900"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Cancel</span>
+          </button>
+        )}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
         
         <div>
@@ -120,7 +158,7 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
           <select
             value={newFilter.type}
             onChange={(e) => handleTypeChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
           >
             <option value="">Select Type</option>
             {filterOptions.map(option => (
@@ -134,7 +172,7 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
           <select
             value={newFilter.operator}
             onChange={(e) => handleOperatorChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
             disabled={!newFilter.type}
           >
             <option value="">Select Operator</option>
@@ -151,16 +189,19 @@ const FilterBuilder = ({ newFilter, setNewFilter, filterOptions, onAddFilter }) 
 
         <div className="flex items-end">
           <button
+            type="button"
             onClick={onAddFilter}
             disabled={!isValidFilter()}
             className={`w-full flex items-center justify-center space-x-2 px-4 py-2 rounded-lg font-medium transition-colors ${
               isValidFilter()
-                ? 'bg-green-500 text-white hover:bg-green-600'
+                ? isEditing
+                  ? 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-green-500 text-white hover:bg-green-600'
                 : 'bg-gray-300 text-gray-500 cursor-not-allowed'
             }`}
           >
             <Check className="w-4 h-4" />
-            <span>Done</span>
+            <span>{isEditing ? 'Update' : 'Done'}</span>
           </button>
         </div>
       </div>
