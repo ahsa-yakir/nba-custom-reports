@@ -53,16 +53,25 @@ api.interceptors.response.use(
   },
   (error) => {
     console.error('❌ API Response Error:', error.response?.data || error.message);
-    
-    // Handle different error types
-    if (error.response?.status === 404) {
-      throw new Error('API endpoint not found');
-    } else if (error.response?.status === 500) {
-      throw new Error('Server error - please try again later');
+
+    const serverMessage = error.response?.data?.message || error.response?.data?.error;
+
+    if (error.response?.status) {
+      if (serverMessage) {
+        const err = new Error(serverMessage);
+        err.response = error.response;
+        err.status = error.response.status;
+        throw err;
+      }
+      if (error.response.status === 404) {
+        throw new Error('API endpoint not found');
+      } else if (error.response.status >= 500) {
+        throw new Error('Server error - please try again later');
+      }
     } else if (error.code === 'ECONNREFUSED') {
       throw new Error('Cannot connect to server - is the backend running?');
     }
-    
+
     throw error;
   }
 );
@@ -111,6 +120,27 @@ export const apiService = {
       return response.data;
     } catch (error) {
       console.error('Report generation failed:', error.message);
+      throw error;
+    }
+  },
+
+  // Natural-language Prompt Engine
+  async executePrompt(prompt) {
+    try {
+      const response = await api.post('/api/prompt/execute', { prompt });
+      return response.data;
+    } catch (error) {
+      console.error('Prompt execution failed:', error.message);
+      throw error;
+    }
+  },
+
+  async getPromptExamples() {
+    try {
+      const response = await api.get('/api/prompt/examples');
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch prompt examples:', error.message);
       throw error;
     }
   },

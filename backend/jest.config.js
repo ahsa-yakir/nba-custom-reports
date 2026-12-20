@@ -1,9 +1,12 @@
 module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/tests/**/*.test.js'],
+  testTimeout: 15000,
   collectCoverageFrom: [
-    'src/utils/**/*.js',  // Only test utils for now
+    'src/**/*.js',
+    '!src/server.js',
     '!src/utils/setupDatabase.js',
-    '!src/utils/seedData.js'
+    '!src/utils/seedData.js',
+    '!src/utils/runMigrations.js'
   ]
 };

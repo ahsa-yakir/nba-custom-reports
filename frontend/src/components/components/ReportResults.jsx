@@ -37,8 +37,16 @@ const ReportResults = ({
         return `Games ${organizer.from || 0} to ${organizer.to || 0}`;
       case 'home_away':
         return `${organizer.gameType === 'home' ? 'Home' : 'Away'} Games`;
+      case 'last_period': {
+        const periodLabel = organizer.value === 1
+          ? organizer.period?.slice(0, -1)
+          : organizer.period;
+        return `Last ${organizer.value || 0} ${periodLabel || 'period'}`;
+      }
+      case 'date_range':
+        return `${organizer.fromDate || 'start'} to ${organizer.toDate || 'end'}`;
       default:
-        return 'Custom Scope';
+        return 'All Games';
     }
   };
 
@@ -67,7 +75,7 @@ const ReportResults = ({
     return getViewDisplayInfo(viewType, rawApiResponse, filters);
   }, [viewType, rawApiResponse, filters]);
 
-  if (results.length === 0 && !isLoading) return null;
+  if (results.length === 0 && !isLoading && !rawApiResponse) return null;
 
   const handleSort = (column) => {
     let direction = 'desc';
@@ -164,7 +172,7 @@ const ReportResults = ({
       </div>
 
       {/* Data validation warnings */}
-      {dataValidation.length > 0 && (
+      {results.length > 0 && dataValidation.length > 0 && (
         <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
           <div className="flex items-start space-x-2">
             <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />

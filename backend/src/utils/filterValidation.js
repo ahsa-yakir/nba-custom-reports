@@ -112,7 +112,7 @@ const getAvailableFilterTypes = (measure) => {
   ];
   
   const traditionalTeamFilters = [
-    'Wins', 'Games Played', 'Points', 'FGM', 'FGA', 'FG%', '3PM', 'FTM',
+    'Wins', 'Losses', 'Win %', 'Games Played', 'Points', 'FGM', 'FGA', 'FG%', '3PM', '3PA', '3P%', 'FTM',
     'FTA', 'FT%', 'OREB', 'DREB', 'REB', 'AST', 'TOV', 'STL', 'BLK', '+/-'
   ];
   

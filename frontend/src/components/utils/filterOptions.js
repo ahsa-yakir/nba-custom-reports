@@ -5,12 +5,16 @@ export const getFilterOptions = (measure, teams = []) => {
     return [
       // Traditional team filters
       { type: 'Wins', category: 'Traditional', operators: numOps },
+      { type: 'Losses', category: 'Traditional', operators: numOps },
+      { type: 'Win %', category: 'Traditional', operators: numOps },
       { type: 'Games Played', category: 'Traditional', operators: numOps },
       { type: 'Points', category: 'Traditional', operators: numOps },
       { type: 'FGM', category: 'Traditional', operators: numOps },
       { type: 'FGA', category: 'Traditional', operators: numOps },
       { type: 'FG%', category: 'Traditional', operators: numOps },
       { type: '3PM', category: 'Traditional', operators: numOps },
+      { type: '3PA', category: 'Traditional', operators: numOps },
+      { type: '3P%', category: 'Traditional', operators: numOps },
       { type: 'FTM', category: 'Traditional', operators: numOps },
       { type: 'FTA', category: 'Traditional', operators: numOps },
       { type: 'FT%', category: 'Traditional', operators: numOps },

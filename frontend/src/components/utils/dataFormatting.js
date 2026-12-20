@@ -46,7 +46,11 @@ export const formatApiResults = (results, apiResponse) => {
     };
 
     // Advanced stats (may be null/undefined for non-unified queries)
-    const numOrNull = (val) => (val !== null && val !== undefined ? parseFloat(val) : null);
+    const numOrNull = (val) => {
+      if (val === null || val === undefined || val === '') return null;
+      const parsed = parseFloat(val);
+      return Number.isNaN(parsed) ? null : parsed;
+    };
     baseData.offensive_rating = numOrNull(item.offensive_rating);
     baseData.defensive_rating = numOrNull(item.defensive_rating);
     baseData.net_rating = numOrNull(item.net_rating);
@@ -132,17 +136,26 @@ export const getTableColumns = (viewType, measure, apiResponse, filters) => {
   return getColumnsForView(viewType, measure, apiResponse, filters);
 };
 
+const INTEGER_COLUMNS = ['AGE', 'Games Played', 'Wins', 'Losses'];
+const THREE_DECIMAL_COLUMNS = ['PIE', 'FTA Rate', 'Opp FTA Rate'];
+
 export const formatTableValue = (value, column, format = 'auto') => {
-  if (value === null || value === undefined) {
+  if (value === null || value === undefined || (typeof value === 'number' && Number.isNaN(value))) {
     return '-';
   }
 
   // Handle different formatting based on column type
   if (format === 'auto') {
-    if (column.includes('%') || column.includes('Rating') || column === 'PIE' || column === 'Pace') {
-      format = 'decimal';
-    } else if (['Name', 'Team', 'TEAM'].includes(column)) {
+    if (['Name', 'Team', 'TEAM'].includes(column)) {
       format = 'text';
+    } else if (INTEGER_COLUMNS.includes(column)) {
+      format = 'integer';
+    } else if (THREE_DECIMAL_COLUMNS.includes(column)) {
+      format = 'decimal3';
+    } else if (column && column.includes('%')) {
+      format = 'percentage';
+    } else if (column && (column.includes('Rating') || column === 'Pace')) {
+      format = 'decimal';
     } else {
       format = 'number';
     }
@@ -151,6 +164,10 @@ export const formatTableValue = (value, column, format = 'auto') => {
   switch (format) {
     case 'text':
       return value.toString();
+    case 'integer':
+      return typeof value === 'number' ? Math.round(value).toString() : value;
+    case 'decimal3':
+      return typeof value === 'number' ? value.toFixed(3) : value;
     case 'decimal':
       return typeof value === 'number' ? value.toFixed(1) : value;
     case 'percentage':

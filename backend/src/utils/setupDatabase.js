@@ -600,6 +600,7 @@ const setupDatabase = async (force = false) => {
     await runMigration('006_update_organizer_validation.sql');
     await runMigration('007_create_hustle_misc_tables.sql');
     await runMigration('008_add_scoring_four_factors.sql');
+    await runMigration('009_unify_saved_reports.sql');
     
     // Comprehensive verification
     console.log('🔍 Running comprehensive verification...');

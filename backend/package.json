@@ -9,10 +9,12 @@
         "setup-db": "node src/utils/setupDatabase.js",
         "seed": "node src/utils/seedData.js",
         "migrate": "node src/utils/runMigrations.js",
-        "test": "jest",
-        "test:watch": "jest --watch",
-        "test:coverage": "jest --coverage",
-        "test:ci": "jest --ci --coverage --watchAll=false --passWithNoTests"
+        "test": "jest tests/unit",
+        "test:integration": "jest tests/integration --runInBand --forceExit",
+        "test:all": "jest --runInBand --forceExit",
+        "test:watch": "jest tests/unit --watch",
+        "test:coverage": "jest tests/unit --coverage",
+        "test:ci": "jest tests/unit --ci --coverage --watchAll=false --passWithNoTests"
     },
     "dependencies": {
         "bcrypt": "^5.1.1",

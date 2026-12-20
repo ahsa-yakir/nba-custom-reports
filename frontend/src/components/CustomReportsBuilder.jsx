@@ -14,6 +14,14 @@ import RequirementsWarning from './components/RequirementsWarning';
 import ReportResults from './components/ReportResults';
 import OrganizerSection from './components/OrganizerSection';
 import SavedReportCard from './components/SavedReportCard';
+import PromptEngineBar from './prompt/PromptEngineBar';
+import PromptResultView from './prompt/PromptResultView';
+
+const EXPANDED_PROMPT_BADGES = {
+  player_comparison: { label: 'Comparison', className: 'bg-indigo-50 text-indigo-700' },
+  team_comparison: { label: 'Team Matchup', className: 'bg-purple-50 text-purple-700' },
+  player_spotlight: { label: 'Spotlight', className: 'bg-amber-50 text-amber-700' }
+};
 
 const CustomReportsBuilder = () => {
   const { dashboardId } = useParams(); // Get dashboard ID from URL if present
@@ -23,6 +31,7 @@ const CustomReportsBuilder = () => {
 
   // Get dashboard info from navigation state
   const dashboardName = location.state?.dashboardName;
+  const autoExpandReportId = location.state?.autoExpandReportId;
   const isInDashboard = !!(dashboardId && user);
 
   // Consolidated report state - NOW INCLUDES ORGANIZER
@@ -74,6 +83,7 @@ const CustomReportsBuilder = () => {
   // Collapsible Report Builder (collapsed by default inside a dashboard with saved reports)
   const [showBuilder, setShowBuilder] = useState(!isInDashboard);
   const builderRef = useRef(null);
+  const autoExpandedRef = useRef(null);
 
   // FLIP morph animation refs (tracks card/report DOM rects across expand & minimize)
   const reportElementRefs = useRef(new Map());
@@ -206,31 +216,59 @@ const CustomReportsBuilder = () => {
     });
 
     try {
-      const response = await authService.apiRequest(`/saved-reports/${reportId}`);
+      const response = await authService.apiRequest(`/saved-reports/${reportId}?preview=true`);
       if (response.success && response.report) {
         const rep = response.report;
-        const formattedData = response.data
-          ? formatUnifiedResults(response.data, rep.viewType, response.metadata)
-          : [];
+        const reportType = rep.reportType || 'report_query';
 
-        setReportPreviews(prev => {
-          const next = new Map(prev);
-          next.set(reportId, {
-            data: formattedData,
-            rawData: response.data || [],
-            metadata: response.metadata,
-            filters: rep.filters || [],
-            sortConfig: rep.sortConfig,
-            viewType: rep.viewType,
-            organizer: rep.organizer || { type: 'all_games' },
-            organizerDescription: rep.organizerDescription || 'All Games',
-            lastLoaded: new Date().toISOString(),
-            hasCache: !!response.data,
-            loading: false,
-            error: false
+        if (reportType !== 'report_query') {
+          setReportPreviews(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              reportType,
+              promptData: response.data || null,
+              promptText: rep.promptText || null,
+              promptConfig: rep.promptConfig || null,
+              data: [],
+              rawData: [],
+              metadata: response.metadata,
+              filters: rep.filters || [],
+              sortConfig: rep.sortConfig,
+              viewType: rep.viewType,
+              organizer: rep.organizer || { type: 'all_games' },
+              organizerDescription: response.data?.organizerDescription || rep.organizerDescription || 'All Games',
+              lastLoaded: new Date().toISOString(),
+              hasCache: !!response.data,
+              loading: false,
+              error: false
+            });
+            return next;
           });
-          return next;
-        });
+        } else {
+          const formattedData = response.data
+            ? formatUnifiedResults(response.data, rep.viewType, response.metadata)
+            : [];
+
+          setReportPreviews(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              reportType: 'report_query',
+              data: formattedData,
+              rawData: response.data || [],
+              metadata: response.metadata,
+              filters: rep.filters || [],
+              sortConfig: rep.sortConfig,
+              viewType: rep.viewType,
+              organizer: rep.organizer || { type: 'all_games' },
+              organizerDescription: rep.organizerDescription || 'All Games',
+              lastLoaded: new Date().toISOString(),
+              hasCache: !!response.data,
+              loading: false,
+              error: false
+            });
+            return next;
+          });
+        }
       }
     } catch (error) {
       console.error(`Failed to load preview for report ${reportId}:`, error);
@@ -255,16 +293,18 @@ const CustomReportsBuilder = () => {
         if (response.reports.length === 0) {
           setShowBuilder(true);
         } else {
-          // Preload top-3 summary previews for all saved report cards
+          // Preload top-3 summary previews for all saved report cards (skip auto-expand target to avoid double fetch)
           response.reports.forEach(report => {
-            loadReportPreview(report.id);
+            if (String(report.id) !== String(autoExpandReportId)) {
+              loadReportPreview(report.id);
+            }
           });
         }
       }
     } catch (error) {
       console.error('Failed to load saved reports:', error);
     }
-  }, [isInDashboard, dashboardId, authService, loadReportPreview]);
+  }, [isInDashboard, dashboardId, authService, loadReportPreview, autoExpandReportId]);
 
   // Check if current config needs new data fetch - NOW INCLUDES ORGANIZER
   const needsNewFetch = useMemo(() => {
@@ -526,6 +566,130 @@ const CustomReportsBuilder = () => {
     }
   };
 
+  const handleSavePromptReport = async ({ name, description, result }) => {
+    if (!isInDashboard || !result || !name?.trim()) return;
+
+    const isReportQuery = result.type === 'report_query';
+    const payload = isReportQuery
+      ? {
+          name: name.trim(),
+          description: description?.trim() || null,
+          reportType: 'report_query',
+          promptText: result.prompt,
+          measure: result.reportConfig.measure,
+          filters: result.reportConfig.filters,
+          organizer: result.reportConfig.organizer,
+          sortConfig: result.reportConfig.sortConfig,
+          viewType: result.reportConfig.viewType,
+          cacheResults: true
+        }
+      : {
+          name: name.trim(),
+          description: description?.trim() || null,
+          reportType: result.type,
+          promptText: result.prompt,
+          promptConfig: {
+            type: result.type,
+            title: result.title,
+            scope: result.scope,
+            organizer: result.organizer
+          },
+          measure: result.type === 'team_comparison' ? 'Teams' : 'Players',
+          filters: [],
+          organizer: result.organizer || { type: 'all_games' },
+          viewType: 'custom',
+          cachedPayload: result
+        };
+
+    const response = await authService.apiRequest(`/dashboards/${dashboardId}/reports`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    if (!response?.success || !response?.report) {
+      throw new Error(response?.message || response?.error || 'Failed to save prompt report');
+    }
+
+    const rep = response.report;
+    const reportType = rep.reportType || result.type || 'report_query';
+    const now = new Date().toISOString();
+
+    const newReport = {
+      id: rep.id,
+      name: rep.name,
+      description: rep.description,
+      reportType,
+      promptText: rep.promptText || result.prompt || null,
+      promptConfig: rep.promptConfig || payload.promptConfig || null,
+      measure: rep.measure || payload.measure,
+      viewType: rep.viewType || payload.viewType,
+      organizer: rep.organizer || payload.organizer || { type: 'all_games' },
+      organizerDescription:
+        result.organizerDescription || rep.organizerDescription || 'All Games',
+      filters: rep.filters || payload.filters || [],
+      sortConfig: rep.sortConfig || payload.sortConfig || { column: null, direction: 'desc' },
+      isFavorite: false,
+      viewCount: 0,
+      createdAt: rep.createdAt || now,
+      hasCachedData: true
+    };
+
+    setSaveState(prev => ({
+      ...prev,
+      savedReports: [newReport, ...prev.savedReports]
+    }));
+
+    if (reportType !== 'report_query') {
+      setReportPreviews(prev => {
+        const next = new Map(prev);
+        next.set(newReport.id, {
+          reportType,
+          promptData: result,
+          promptText: newReport.promptText,
+          promptConfig: newReport.promptConfig,
+          data: [],
+          rawData: [],
+          metadata: null,
+          filters: [],
+          sortConfig: newReport.sortConfig,
+          viewType: newReport.viewType,
+          organizer: newReport.organizer,
+          organizerDescription: newReport.organizerDescription,
+          lastLoaded: now,
+          hasCache: true,
+          loading: false,
+          error: false
+        });
+        return next;
+      });
+    } else {
+      const rawResults = result.reportResponse?.results || [];
+      const formattedData = rawResults.length > 0
+        ? formatUnifiedResults(rawResults, newReport.viewType, result.reportResponse)
+        : [];
+
+      setReportPreviews(prev => {
+        const next = new Map(prev);
+        next.set(newReport.id, {
+          reportType: 'report_query',
+          data: formattedData,
+          rawData: rawResults,
+          metadata: result.reportResponse || null,
+          filters: newReport.filters,
+          sortConfig: newReport.sortConfig,
+          viewType: newReport.viewType,
+          organizer: newReport.organizer,
+          organizerDescription: newReport.organizerDescription,
+          lastLoaded: now,
+          hasCache: rawResults.length > 0,
+          loading: false,
+          error: false
+        });
+        return next;
+      });
+    }
+  };
+
   const handleLoadSavedReport = async (reportId, reportName) => {
     // Toggle expansion: clicking an expanded card minimizes it back into the summary card grid
     if (expandedReports.has(reportId)) {
@@ -540,25 +704,32 @@ const CustomReportsBuilder = () => {
     const cachedPreview = reportPreviews.get(reportId);
     const savedMeta = saveState.savedReports.find(r => r.id === reportId);
     if (cachedPreview && !cachedPreview.loading && !cachedPreview.error && savedMeta) {
+      const reportType = savedMeta.reportType || cachedPreview.reportType || 'report_query';
       snapshotReportRects(reportId);
       const newExpandedReports = new Map(expandedReports);
       newExpandedReports.set(reportId, {
         id: reportId,
         name: savedMeta.name,
         description: savedMeta.description,
+        reportType,
+        promptText: savedMeta.promptText || cachedPreview.promptText || null,
+        promptConfig: savedMeta.promptConfig || cachedPreview.promptConfig || null,
+        promptData: reportType !== 'report_query' ? (cachedPreview.promptData || null) : null,
         measure: savedMeta.measure,
         filters: cachedPreview.filters || savedMeta.filters || [],
         organizer: cachedPreview.organizer || savedMeta.organizer || { type: 'all_games' },
         organizerDescription: cachedPreview.organizerDescription || savedMeta.organizerDescription || 'All Games',
         sortConfig: cachedPreview.sortConfig || savedMeta.sortConfig || { column: null, direction: 'desc' },
         viewType: cachedPreview.viewType || savedMeta.viewType || 'traditional',
-        data: cachedPreview.data || [],
-        rawData: cachedPreview.rawData || [],
+        data: reportType !== 'report_query' ? [] : (cachedPreview.data || []),
+        rawData: reportType !== 'report_query' ? [] : (cachedPreview.rawData || []),
         metadata: cachedPreview.metadata,
         lastLoaded: cachedPreview.lastLoaded || new Date().toISOString(),
         hasCache: cachedPreview.hasCache
       });
       setExpandedReports(newExpandedReports);
+      // Record view count & last_viewed_at in background without blocking expand animation
+      authService.apiRequest(`/saved-reports/${reportId}`).catch(() => {});
       return;
     }
 
@@ -574,51 +745,106 @@ const CustomReportsBuilder = () => {
 
       if (response.success) {
         const report = response.report;
-        const formattedData = response.data
-          ? formatUnifiedResults(response.data, report.viewType, response.metadata)
-          : [];
+        const reportType = report?.reportType || 'report_query';
         const now = new Date().toISOString();
 
-        setReportPreviews(prev => {
-          const next = new Map(prev);
-          next.set(reportId, {
-            data: formattedData,
-            rawData: response.data || [],
-            metadata: response.metadata,
-            filters: report.filters || [],
-            sortConfig: report.sortConfig,
-            viewType: report.viewType,
-            organizer: report.organizer || { type: 'all_games' },
-            organizerDescription: report.organizerDescription || 'All Games',
-            lastLoaded: now,
-            hasCache: !!response.data,
-            loading: false,
-            error: false
+        if (reportType !== 'report_query') {
+          setReportPreviews(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              reportType,
+              promptData: response.data || null,
+              promptText: report.promptText || null,
+              promptConfig: report.promptConfig || null,
+              data: [],
+              rawData: [],
+              metadata: response.metadata,
+              filters: report.filters || [],
+              sortConfig: report.sortConfig,
+              viewType: report.viewType,
+              organizer: report.organizer || { type: 'all_games' },
+              organizerDescription: response.data?.organizerDescription || report.organizerDescription || 'All Games',
+              lastLoaded: now,
+              hasCache: !!response.data,
+              loading: false,
+              error: false
+            });
+            return next;
           });
-          return next;
-        });
 
-        snapshotReportRects(reportId);
-        setExpandedReports(prev => {
-          const next = new Map(prev);
-          next.set(reportId, {
-            id: reportId,
-            name: report.name,
-            description: report.description,
-            measure: report.measure,
-            filters: report.filters,
-            organizer: report.organizer || { type: 'all_games' },
-            organizerDescription: report.organizerDescription || 'All Games',
-            sortConfig: report.sortConfig,
-            viewType: report.viewType,
-            data: formattedData,
-            rawData: response.data,
-            metadata: response.metadata,
-            lastLoaded: now,
-            hasCache: !!response.data
+          snapshotReportRects(reportId);
+          setExpandedReports(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              id: reportId,
+              name: report.name,
+              description: report.description,
+              reportType,
+              promptText: report.promptText || null,
+              promptConfig: report.promptConfig || null,
+              promptData: response.data || null,
+              measure: report.measure,
+              filters: report.filters || [],
+              organizer: report.organizer || { type: 'all_games' },
+              organizerDescription: response.data?.organizerDescription || report.organizerDescription || 'All Games',
+              sortConfig: report.sortConfig,
+              viewType: report.viewType,
+              data: [],
+              rawData: [],
+              metadata: response.metadata,
+              lastLoaded: now,
+              hasCache: !!response.data
+            });
+            return next;
           });
-          return next;
-        });
+        } else {
+          const formattedData = response.data
+            ? formatUnifiedResults(response.data, report.viewType, response.metadata)
+            : [];
+
+          setReportPreviews(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              reportType: 'report_query',
+              data: formattedData,
+              rawData: response.data || [],
+              metadata: response.metadata,
+              filters: report.filters || [],
+              sortConfig: report.sortConfig,
+              viewType: report.viewType,
+              organizer: report.organizer || { type: 'all_games' },
+              organizerDescription: report.organizerDescription || 'All Games',
+              lastLoaded: now,
+              hasCache: !!response.data,
+              loading: false,
+              error: false
+            });
+            return next;
+          });
+
+          snapshotReportRects(reportId);
+          setExpandedReports(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              id: reportId,
+              name: report.name,
+              description: report.description,
+              reportType: 'report_query',
+              measure: report.measure,
+              filters: report.filters,
+              organizer: report.organizer || { type: 'all_games' },
+              organizerDescription: report.organizerDescription || 'All Games',
+              sortConfig: report.sortConfig,
+              viewType: report.viewType,
+              data: formattedData,
+              rawData: response.data,
+              metadata: response.metadata,
+              lastLoaded: now,
+              hasCache: !!response.data
+            });
+            return next;
+          });
+        }
         console.log('Loaded and expanded report:', report.name);
       }
     } catch (error) {
@@ -635,6 +861,21 @@ const CustomReportsBuilder = () => {
       });
     }
   };
+
+  // Auto-expand a specific report when navigated from /dashboard Recent Reports
+  useEffect(() => {
+    if (!isInDashboard || !autoExpandReportId || saveState.savedReports.length === 0) return;
+    if (String(autoExpandedRef.current) === String(autoExpandReportId)) return;
+
+    const targetReport = saveState.savedReports.find(
+      r => String(r.id) === String(autoExpandReportId)
+    );
+    if (targetReport) {
+      autoExpandedRef.current = autoExpandReportId;
+      handleLoadSavedReport(targetReport.id, targetReport.name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isInDashboard, autoExpandReportId, saveState.savedReports]);
 
   const handleCloseExpandedReport = (reportId) => {
     snapshotReportRects(reportId);
@@ -832,15 +1073,59 @@ const CustomReportsBuilder = () => {
     console.log('Edit cancelled, restored original state');
   };
 
-  // UPDATED: Refresh expanded report now includes organizer
+  // UPDATED: Refresh expanded report now supports all 4 report types
   const handleRefreshExpandedReport = async (reportId) => {
-    const newLoadingReports = new Set(loadingReports);
-    newLoadingReports.add(reportId);
-    setLoadingReports(newLoadingReports);
+    setLoadingReports(prev => {
+      const next = new Set(prev);
+      next.add(reportId);
+      return next;
+    });
 
     try {
       const expandedReport = expandedReports.get(reportId);
       if (!expandedReport) return;
+
+      if (expandedReport.reportType && expandedReport.reportType !== 'report_query') {
+        const response = await authService.apiRequest(`/saved-reports/${reportId}?regenerate=true`);
+        if (response.success) {
+          const now = new Date().toISOString();
+          snapshotReportRects(reportId);
+          setExpandedReports(prev => {
+            const next = new Map(prev);
+            next.set(reportId, {
+              ...expandedReport,
+              promptData: response.data || null,
+              organizerDescription:
+                response.data?.organizerDescription || expandedReport.organizerDescription,
+              metadata: response.metadata,
+              lastLoaded: now,
+              hasCache: !!response.data
+            });
+            return next;
+          });
+
+          setReportPreviews(prev => {
+            const next = new Map(prev);
+            const existing = next.get(reportId) || {};
+            next.set(reportId, {
+              ...existing,
+              reportType: expandedReport.reportType,
+              promptData: response.data || null,
+              organizerDescription:
+                response.data?.organizerDescription || existing.organizerDescription,
+              metadata: response.metadata,
+              lastLoaded: now,
+              hasCache: !!response.data,
+              loading: false,
+              error: false
+            });
+            return next;
+          });
+
+          console.log('Refreshed prompt report data:', expandedReport.name);
+        }
+        return;
+      }
 
       // Generate fresh data using the report's configuration
       const reportConfig = {
@@ -907,8 +1192,11 @@ const CustomReportsBuilder = () => {
         apiError: 'Failed to refresh report: ' + error.message 
       }));
     } finally {
-      newLoadingReports.delete(reportId);
-      setLoadingReports(newLoadingReports);
+      setLoadingReports(prev => {
+        const next = new Set(prev);
+        next.delete(reportId);
+        return next;
+      });
     }
   };
 
@@ -1049,6 +1337,71 @@ const CustomReportsBuilder = () => {
     }
   };
 
+  const handleLoadFromPrompt = (reportConfig, reportResponse) => {
+    if (!reportConfig) return;
+    const measure = reportConfig.measure || 'Players';
+    const filtersWithIds = (reportConfig.filters || []).map((f, idx) => ({
+      ...f,
+      id: f.id || `prompt-${Date.now()}-${idx}`
+    }));
+    const organizer = reportConfig.organizer || { type: 'all_games' };
+    const viewType = reportConfig.viewType || 'custom';
+
+    // Reset any in-progress saved report edit so a prompt report never overwrites it
+    setEditState({
+      editingReportId: null,
+      isEditing: false,
+      originalReportState: null
+    });
+
+    setShowBuilder(true);
+    setReportState({
+      measure,
+      filters: filtersWithIds,
+      organizer,
+      sortConfig: reportConfig.sortConfig || { column: null, direction: 'desc' },
+      viewType,
+      lastViewType: viewType
+    });
+
+    if (reportResponse && Array.isArray(reportResponse.results)) {
+      const formattedData = formatUnifiedResults(
+        reportResponse.results,
+        viewType,
+        reportResponse
+      );
+      setDataCache({
+        rawResults: reportResponse.results,
+        formattedData,
+        apiResponse: reportResponse,
+        lastFetchConfig: {
+          measure,
+          filters: filtersWithIds,
+          organizer
+        },
+        isStale: false
+      });
+    } else {
+      setDataCache({
+        rawResults: [],
+        formattedData: [],
+        apiResponse: null,
+        lastFetchConfig: null,
+        isStale: true
+      });
+    }
+
+    setSaveState((prev) => ({
+      ...prev,
+      saveName: reportConfig.name || '',
+      saveDescription: ''
+    }));
+
+    setTimeout(() => {
+      builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
   const canGenerateReport = reportState.measure && 
     reportState.filters.length > 0 && 
     uiState.connectionStatus === 'connected';
@@ -1118,6 +1471,13 @@ const CustomReportsBuilder = () => {
             error={uiState.apiError}
             connectionStatus={uiState.connectionStatus}
             onRetry={testConnection}
+          />
+
+          {/* 0. Natural-Language NBA Prompt Engine */}
+          <PromptEngineBar
+            onLoadReportConfig={handleLoadFromPrompt}
+            canSave={isInDashboard}
+            onSavePromptReport={handleSavePromptReport}
           />
 
           {/* 1. Saved Reports Top-3 Summary Cards (only shows collapsed reports — expanded cards move below) */}
@@ -1196,7 +1556,11 @@ const CustomReportsBuilder = () => {
                 </div>
               )}
               {Array.from(expandedReports.values()).map((report) => {
-                const sortedData = report.data.length > 0 ? sortData(report.data, report.sortConfig) : [];
+                const isPromptReport = report.reportType && report.reportType !== 'report_query';
+                const promptBadge = isPromptReport ? EXPANDED_PROMPT_BADGES[report.reportType] : null;
+                const sortedData = !isPromptReport && report.data.length > 0
+                  ? sortData(report.data, report.sortConfig)
+                  : [];
                 const savedMeta = saveState.savedReports.find(r => r.id === report.id) || report;
 
                 return (
@@ -1211,13 +1575,18 @@ const CustomReportsBuilder = () => {
                         <h3 className="text-base font-semibold text-gray-900 truncate">
                           {report.name}
                         </h3>
+                        {promptBadge && (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${promptBadge.className}`}>
+                            {promptBadge.label}
+                          </span>
+                        )}
                         <span className="inline-flex items-center px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium">
                           {report.measure}
                         </span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-xs">
                           {report.organizerDescription || 'All Games'}
                         </span>
-                        {Array.isArray(report.filters) && report.filters.length > 0 && (
+                        {!isPromptReport && Array.isArray(report.filters) && report.filters.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             {report.filters.map((f, idx) => (
                               <span
@@ -1234,28 +1603,32 @@ const CustomReportsBuilder = () => {
                             ))}
                           </div>
                         )}
-                        <span className="text-xs text-gray-400">
-                          {sortedData.length} {report.measure === 'Teams' ? 'teams' : 'players'}
-                        </span>
+                        {!isPromptReport && (
+                          <span className="text-xs text-gray-400">
+                            {sortedData.length} {report.measure === 'Teams' ? 'teams' : 'players'}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1 flex-shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleEditSavedReport(savedMeta);
-                            setSaveState(prev => ({
-                              ...prev,
-                              saveName: savedMeta.name,
-                              saveDescription: savedMeta.description || ''
-                            }));
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-                          title="Edit report in builder"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
+                        {!isPromptReport && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleEditSavedReport(savedMeta);
+                              setSaveState(prev => ({
+                                ...prev,
+                                saveName: savedMeta.name,
+                                saveDescription: savedMeta.description || ''
+                              }));
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                            title="Edit report in builder"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleRefreshExpandedReport(report.id)}
@@ -1277,13 +1650,21 @@ const CustomReportsBuilder = () => {
                       </div>
                     </div>
 
-                    {/* Full Report Table */}
+                    {/* Full Report Body */}
                     <div className="p-4">
                       {loadingReports.has(report.id) ? (
                         <div className="flex items-center justify-center py-8">
                           <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-blue-600 mr-3"></div>
                           <span className="text-sm text-gray-600">Refreshing report data...</span>
                         </div>
+                      ) : isPromptReport ? (
+                        report.promptData ? (
+                          <PromptResultView result={report.promptData} embedded />
+                        ) : (
+                          <div className="text-center py-8 text-sm text-gray-500">
+                            <p>No cached data available for this report. Click refresh to regenerate.</p>
+                          </div>
+                        )
                       ) : sortedData.length > 0 ? (
                         <ReportResults
                           results={sortedData}
@@ -1509,7 +1890,9 @@ const CustomReportsBuilder = () => {
                   <li>• Organizer: {reportState.organizer?.type === 'all_games' ? 'All Games' : 
                     reportState.organizer?.type === 'last_games' ? `Last ${reportState.organizer.value} Games` :
                     reportState.organizer?.type === 'game_range' ? `Games ${reportState.organizer.from}-${reportState.organizer.to}` :
-                    reportState.organizer?.type === 'home_away' ? `${reportState.organizer.gameType} Games` : 'Unknown'}</li>
+                    reportState.organizer?.type === 'home_away' ? `${reportState.organizer.gameType === 'home' ? 'Home' : 'Away'} Games` :
+                    reportState.organizer?.type === 'last_period' ? `Last ${reportState.organizer.value || 0} ${reportState.organizer.value === 1 ? reportState.organizer.period?.slice(0, -1) : reportState.organizer.period || 'period'}` :
+                    reportState.organizer?.type === 'date_range' ? `${reportState.organizer.fromDate || 'start'} to ${reportState.organizer.toDate || 'end'}` : 'All Games'}</li>
                   <li>• View: {reportState.viewType}</li>
                   <li>• Results: {displayData.length} rows</li>
                 </ul>

@@ -69,6 +69,7 @@ try {
   // Load existing routes
   const reportsRoutes = require('./routes/reports');
   const careerRoutes = require('./routes/career');
+  const promptRoutes = require('./routes/prompt');
   
   // Load new authentication routes
   const authRoutes = require('./routes/auth');
@@ -78,6 +79,7 @@ try {
   // Register existing routes (with optional auth for backward compatibility)
   app.use('/api/reports', optionalAuth, reportsRoutes);
   app.use('/api/career', careerRoutes);
+  app.use('/api/prompt', optionalAuth, promptRoutes);
   
   // Register new authentication routes
   app.use('/api/auth', authRoutes);
@@ -196,41 +198,50 @@ app.use((error, req, res, next) => {
   });
 });
 
-// Graceful shutdown handler
-const gracefulShutdown = (signal) => {
-  console.log(`\n📴 Received ${signal}. Starting graceful shutdown...`);
-  
-  // Close server
-  server.close(() => {
-    console.log('✅ HTTP server closed');
-    
-    // Close database connections
-    try {
-      const db = require('./config/database');
-      if (db && db.end) {
-        db.end(() => {
-          console.log('✅ Database connections closed');
-          process.exit(0);
-        });
-      } else {
-        process.exit(0);
-      }
-    } catch (error) {
-      console.error('❌ Error during shutdown:', error);
-      process.exit(1);
-    }
-  });
-  
-  // Force shutdown after 10 seconds
-  setTimeout(() => {
-    console.error('⏰ Forced shutdown after timeout');
-    process.exit(1);
-  }, 10000);
-};
+// Start server only when executed directly (allows importing `app` cleanly in tests)
+if (require.main === module) {
+  let server;
 
-// Start server
-const server = app.listen(PORT, () => {
-  console.log(`
+  // Graceful shutdown handler
+  const gracefulShutdown = (signal) => {
+    console.log(`\n📴 Received ${signal}. Starting graceful shutdown...`);
+    
+    // Close server
+    server.close(() => {
+      console.log('✅ HTTP server closed');
+      
+      // Close database connections
+      try {
+        const db = require('./config/database');
+        if (db && db.pool && db.pool.end) {
+          db.pool.end(() => {
+            console.log('✅ Database connections closed');
+            process.exit(0);
+          });
+        } else if (db && db.end) {
+          db.end(() => {
+            console.log('✅ Database connections closed');
+            process.exit(0);
+          });
+        } else {
+          process.exit(0);
+        }
+      } catch (error) {
+        console.error('❌ Error during shutdown:', error);
+        process.exit(1);
+      }
+    });
+    
+    // Force shutdown after 10 seconds
+    setTimeout(() => {
+      console.error('⏰ Forced shutdown after timeout');
+      process.exit(1);
+    }, 10000);
+  };
+
+  // Start server
+  server = app.listen(PORT, () => {
+    console.log(`
 🏀 NBA Analytics Backend Server Started!
 📍 Server: http://localhost:${PORT}
 🌍 Environment: ${process.env.NODE_ENV || 'development'}
@@ -247,36 +258,37 @@ const server = app.listen(PORT, () => {
    • Dashboards: /api/dashboards/*
    • Saved Reports: /api/saved-reports/*
   `);
-  
-  // Test database connection
-  try {
-    const db = require('./config/database');
-    db.query('SELECT NOW() as server_time', (err, result) => {
-      if (err) {
-        console.error('❌ Database connection test failed:', err.message);
-      } else {
-        console.log('✅ Database connection successful');
-        console.log(`   Server time: ${result.rows[0].server_time}`);
-      }
-    });
-  } catch (error) {
-    console.error('⚠️ Database module not found or misconfigured');
-  }
-});
+    
+    // Test database connection
+    try {
+      const db = require('./config/database');
+      db.query('SELECT NOW() as server_time', (err, result) => {
+        if (err) {
+          console.error('❌ Database connection test failed:', err.message);
+        } else {
+          console.log('✅ Database connection successful');
+          console.log(`   Server time: ${result.rows[0].server_time}`);
+        }
+      });
+    } catch (error) {
+      console.error('⚠️ Database module not found or misconfigured');
+    }
+  });
 
-// Handle graceful shutdown
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  // Handle graceful shutdown
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-// Handle uncaught exceptions
-process.on('uncaughtException', (error) => {
-  console.error('🚨 Uncaught Exception:', error);
-  gracefulShutdown('UNCAUGHT_EXCEPTION');
-});
+  // Handle uncaught exceptions
+  process.on('uncaughtException', (error) => {
+    console.error('🚨 Uncaught Exception:', error);
+    gracefulShutdown('UNCAUGHT_EXCEPTION');
+  });
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
-  gracefulShutdown('UNHANDLED_REJECTION');
-});
+  process.on('unhandledRejection', (reason, promise) => {
+    console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
+    gracefulShutdown('UNHANDLED_REJECTION');
+  });
+}
 
 module.exports = app;

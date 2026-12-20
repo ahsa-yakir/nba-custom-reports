@@ -125,6 +125,12 @@ export const getColumnMetadata = (columns) => {
     if (['Name', 'Team', 'TEAM'].includes(column)) {
       type = 'string';
       format = 'text';
+    } else if (['AGE', 'Games Played', 'Wins', 'Losses'].includes(column)) {
+      type = 'integer';
+      format = 'integer';
+    } else if (['PIE', 'FTA Rate', 'Opp FTA Rate'].includes(column)) {
+      type = 'decimal3';
+      format = 'decimal3';
     } else if (column.includes('%')) {
       type = 'percentage';
       format = 'percentage';
