@@ -1,7 +1,7 @@
 /**
  * Enhanced data formatting with unified data support and smart view detection
  */
-import { getColumnKey, isAdvancedColumn } from './columnManager';
+import { getColumnKey, getColumnsForView } from './columnManager';
 
 export const formatApiResults = (results, apiResponse) => {
   if (!results || results.length === 0) {
@@ -131,8 +131,6 @@ export const formatUnifiedResults = (results, viewType, apiResponse) => {
 };
 
 export const getTableColumns = (viewType, measure, apiResponse, filters) => {
-  // Import the column manager here to avoid circular dependency
-  const { getColumnsForView } = require('./columnManager');
   return getColumnsForView(viewType, measure, apiResponse, filters);
 };
 

@@ -2,20 +2,16 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import DashboardPage from '../DashboardPage';
 
-const mockNavigate = jest.fn();
-const mockApiRequest = jest.fn();
-const mockLogout = jest.fn();
-const mockHealthCheck = jest.fn();
+const mockNavigate = vi.fn();
+const mockApiRequest = vi.fn();
+const mockLogout = vi.fn();
+const mockHealthCheck = vi.fn();
 
-jest.mock(
-  'react-router-dom',
-  () => ({
-    useNavigate: () => mockNavigate
-  }),
-  { virtual: true }
-);
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mockNavigate
+}));
 
-jest.mock('../../../contexts/AuthContext', () => ({
+vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { firstName: 'Demo', username: 'demo_user' },
     logout: mockLogout,
@@ -23,7 +19,7 @@ jest.mock('../../../contexts/AuthContext', () => ({
   })
 }));
 
-jest.mock('../../../services/api', () => ({
+vi.mock('../../../services/api', () => ({
   apiService: {
     healthCheck: () => mockHealthCheck()
   }
@@ -31,7 +27,7 @@ jest.mock('../../../services/api', () => ({
 
 describe('DashboardPage', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockHealthCheck.mockResolvedValue({ status: 'healthy' });
     mockApiRequest.mockImplementation((url) => {
       if (url === '/dashboards') {

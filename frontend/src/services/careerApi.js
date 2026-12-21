@@ -6,8 +6,8 @@ const getApiUrl = () => {
   if (window.runtimeConfig && window.runtimeConfig.API_URL) {
     return window.runtimeConfig.API_URL;
   }
-  if (process.env.REACT_APP_API_URL) {
-    return process.env.REACT_APP_API_URL;
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
   }
   if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     return 'http://localhost:3001';

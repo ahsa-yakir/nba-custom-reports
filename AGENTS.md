@@ -7,7 +7,7 @@ Quick orientation for AI coding agents working in `nba-custom-reports`. For full
 A three-tier NBA analytics web application:
 1. **`data-pipeline/`** — Python ETL (`nba_api`) pulling teams, rosters, traditional & advanced box scores, and career stats into PostgreSQL.
 2. **`backend/`** — Node.js / Express REST API (port `3001`) with JWT auth and a dynamic SQL report builder (`backend/src/utils/`).
-3. **`frontend/`** — React 19 (CRA) + Tailwind CSS SPA (port `3000`) with a custom report builder, saved dashboards, and player career modal.
+3. **`frontend/`** — React 19 (Vite + Vitest) + Tailwind CSS SPA (port `3000`) with a custom report builder, NL Prompt Engine, saved dashboards, and player career modal.
 4. **`infrastructure/`** — **OUTDATED** Terraform configs slated for rebuild. Ignore unless explicitly asked to work on infrastructure.
 
 ## Fast Start (Local Dev)
@@ -31,6 +31,7 @@ Seeded dev login accounts (from migration `004`): `demo_user` / `password123` an
 ## Required Verification After Code Changes
 
 ```bash
-cd frontend && npm run build   # Must compile cleanly (ignore stale src/App.test.js)
-cd backend && npm test         # Must pass all unit tests
+cd frontend && npm run build   # Vite production build (dist/)
+cd frontend && npm test        # Vitest component test suite
+cd backend && npm test         # Backend unit tests (npm run test:integration for live DB tests)
 ```

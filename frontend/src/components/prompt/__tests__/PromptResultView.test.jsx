@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import PromptResultView from '../PromptResultView';
 
-jest.mock('recharts', () => ({
+vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }) => (
     <div data-testid="responsive-container">{children}</div>
   ),
@@ -15,7 +15,7 @@ jest.mock('recharts', () => ({
   Legend: () => null
 }));
 
-jest.mock('../../PlayerCareerModal', () => () => null);
+vi.mock('../../PlayerCareerModal', () => ({ default: () => null }));
 
 describe('PromptResultView', () => {
   test('renders player_comparison with player names, span PPG, proper lowerBetter null handling, and no null%/NaN', () => {
@@ -245,9 +245,9 @@ describe('PromptResultView', () => {
   });
 
   test('renders report_query with Save/Open callbacks and hides outer header when embedded', () => {
-    const onSaveToDashboard = jest.fn();
-    const onLoadReportConfig = jest.fn();
-    const onClose = jest.fn();
+    const onSaveToDashboard = vi.fn();
+    const onLoadReportConfig = vi.fn();
+    const onClose = vi.fn();
 
     const reportResult = {
       type: 'report_query',

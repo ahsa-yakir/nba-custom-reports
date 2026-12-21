@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import DataTable from '../DataTable';
 import { getColumnMetadata } from '../../utils/columnManager';
 
-jest.mock('../../PlayerCareerModal', () => () => null);
+vi.mock('../../PlayerCareerModal', () => ({ default: () => null }));
 
 describe('DataTable', () => {
   const columns = [
@@ -42,7 +42,7 @@ describe('DataTable', () => {
         sortConfig={{ column: 'PIE', direction: 'desc' }}
         viewType="custom"
         measure="Players"
-        onSort={jest.fn()}
+        onSort={vi.fn()}
         isLoading={false}
       />
     );
@@ -77,7 +77,7 @@ describe('DataTable', () => {
         sortConfig={{ column: null, direction: 'desc' }}
         viewType="traditional"
         measure="Players"
-        onSort={jest.fn()}
+        onSort={vi.fn()}
         isLoading={false}
       />
     );
@@ -86,7 +86,7 @@ describe('DataTable', () => {
   });
 
   test('calls onSort with full column name when clicking a column header', () => {
-    const onSort = jest.fn();
+    const onSort = vi.fn();
 
     render(
       <DataTable

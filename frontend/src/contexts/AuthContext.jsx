@@ -12,8 +12,8 @@ const getApiUrl = () => {
   }
   
   // 2. Check build-time environment variable
-  if (process.env.REACT_APP_API_URL) {
-    return process.env.REACT_APP_API_URL;
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
   }
   
   // 3. For development/localhost, try to detect if we're in a container
