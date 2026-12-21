@@ -1,11 +1,11 @@
-# Multi-stage build for React app with Tailwind CSS
-FROM node:18-alpine AS build
+# Multi-stage build for React + Vite app with Tailwind CSS
+FROM node:20-alpine AS build
 
 WORKDIR /app
 
-# Copy package files
+# Copy package files and install dependencies (including Vite build tools)
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci
 
 # Copy configuration files for Tailwind CSS
 COPY postcss.config.js ./
@@ -15,7 +15,7 @@ COPY tailwind.config.js ./
 COPY . .
 
 # Build for production with environment variables
-# REACT_APP_API_URL will be set during build time
+# VITE_API_URL will be set during build time
 RUN npm run build
 
 # Production stage with nginx
@@ -24,8 +24,8 @@ FROM nginx:alpine
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Copy built app
-COPY --from=build /app/build /usr/share/nginx/html
+# Copy built app (Vite outputs to dist/)
+COPY --from=build /app/dist /usr/share/nginx/html
 
 # Add health check endpoint
 RUN echo '#!/bin/sh\necho "healthy"' > /usr/share/nginx/html/health && \

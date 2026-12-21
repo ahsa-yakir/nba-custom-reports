@@ -4,9 +4,9 @@ import SavedReportCard from '../SavedReportCard';
 
 describe('SavedReportCard', () => {
   const baseHandlers = () => ({
-    onToggleExpand: jest.fn(),
-    onEdit: jest.fn(),
-    onDelete: jest.fn()
+    onToggleExpand: vi.fn(),
+    onEdit: vi.fn(),
+    onDelete: vi.fn()
   });
 
   test('renders report_query with compact top-3 summary, edit button, and expand click', () => {

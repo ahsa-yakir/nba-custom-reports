@@ -10,7 +10,6 @@ This file provides guidance to AI coding agents when working in this repository.
   - `backend/src/models/` — empty; controllers run parameterized SQL directly via `src/config/database.js`.
   - `database/init/` — empty; schema is initialized via `backend/migrations/*.sql` using `npm run setup-db`.
   - `frontend/src/data/mockData.js` and `frontend/src/components/utils/reportUtils.js` — unused legacy files.
-  - `frontend/src/App.test.js` — stale CRA boilerplate that fails; ignore it.
 
 ---
 
@@ -128,7 +127,7 @@ Three-tier full-stack app: Python ETL pipeline (`nba_api`) -> PostgreSQL -> Node
 ```
 data-pipeline/   Python ETL: extracts NBA data from stats.nba.com via nba_api -> PostgreSQL
 backend/         Express REST API (port 3001) with JWT auth + raw pg queries
-frontend/        React 19 CRA + Tailwind CSS SPA (port 3000) with custom report builder
+frontend/        React 19 Vite + Tailwind CSS SPA (port 3000) with custom report builder & NL Prompt Engine
 database/        Empty (schema is managed by backend/migrations/001..006)
 infrastructure/  OUTDATED Terraform configs (scheduled for rebuild; ignore)
 ```
